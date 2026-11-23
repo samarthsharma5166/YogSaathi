@@ -2,9 +2,9 @@ export const YOGA_CARE_PLANS = {
   india: {
     individual: {
       trial: { amount: 199, currency: "INR", duration: 0, label: "Trial Class" },
-      "1_month": { amount: 6000, originalAmount: 12000, discount: "50% Off", currency: "INR", duration: 1, label: "1 Month" },
-      "3_month": { amount: 16500, originalAmount: 36000, discount: "54% Off", currency: "INR", duration: 3, label: "3 Months" },
-      "6_month": { amount: 30000, originalAmount: 72000, discount: "58% Off", currency: "INR", duration: 6, label: "6 Months" }
+      "1_month": { amount: 7500, originalAmount: 12000, discount: "37% Off", currency: "INR", duration: 1, label: "1 Month" },
+      "3_month": { amount: 20700, originalAmount: 36000, discount: "42% Off", currency: "INR", duration: 3, label: "3 Months" },
+      "6_month": { amount: 39600, originalAmount: 72000, discount: "45% Off", currency: "INR", duration: 6, label: "6 Months" }
     },
     group_2_5: {
       trial: { amount: 199, currency: "INR", duration: 0, label: "Trial Class" },

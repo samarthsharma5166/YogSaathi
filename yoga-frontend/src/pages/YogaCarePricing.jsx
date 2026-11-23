@@ -36,11 +36,11 @@ const PRICING_DATA = {
           duration: "1 Month",
           months: 1,
           basePrice: 12000,
-          fullPayment: 6000,
-          discount: "50% Off",
-          monthlyOptionTotal: 6000,
+          fullPayment: 7500,
+          discount: "37% Off",
+          monthlyOptionTotal: 7500,
           installments: [
-            { month: "Month 1", amount: 6000 }
+            { month: "Month 1", amount: 7500 }
           ],
           classesCount: 12,
           popular: false
@@ -49,12 +49,12 @@ const PRICING_DATA = {
           duration: "3 Months",
           months: 3,
           basePrice: 36000,
-          fullPayment: 16500,
-          discount: "54% Off",
-          monthlyOptionTotal: 18000,
+          fullPayment: 20700,
+          discount: "42% Off",
+          monthlyOptionTotal: 22500,
           installments: [
-            { month: "Month 1", amount: 9000 },
-            { month: "Month 2", amount: 9000 }
+            { month: "Month 1", amount: 11250 },
+            { month: "Month 2", amount: 11250 }
           ],
           classesCount: 36,
           popular: true
@@ -63,14 +63,14 @@ const PRICING_DATA = {
           duration: "6 Months",
           months: 6,
           basePrice: 72000,
-          fullPayment: 30000,
-          discount: "58% Off",
-          monthlyOptionTotal: 34000,
+          fullPayment: 39600,
+          discount: "45% Off",
+          monthlyOptionTotal: 44000,
           installments: [
-            { month: "Month 1", amount: 8500 },
-            { month: "Month 2", amount: 8500 },
-            { month: "Month 3", amount: 8500 },
-            { month: "Month 4", amount: 8500 }
+            { month: "Month 1", amount: 11000 },
+            { month: "Month 2", amount: 11000 },
+            { month: "Month 3", amount: 11000 },
+            { month: "Month 4", amount: 11000 }
           ],
           classesCount: 72,
           popular: false
