@@ -258,6 +258,10 @@ const templateName = [
     }, {
         name: "ignore_template",
         inputs: []
+    },
+    {
+        name:"info_yoga_end_template1",
+        inputs:[]
     }
 ];
 
