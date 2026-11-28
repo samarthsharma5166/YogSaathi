@@ -429,11 +429,16 @@ export async function processFreeTrialEndReminders(templateFn, targetDays, jobNa
                     );
                     const userName = sub.user.name || "Member";
 
-                    await templateFn(
-                        sub.user.phoneNumber,
-                        userName,
-                        expiryDateStr
-                    );
+                    if (templateFn === yoga_end_template1_hindi) {
+                        // yoga_end_template1_hindi template only requires expiryDate in body parameters
+                        await templateFn(sub.user.phoneNumber, expiryDateStr, userName);
+                    } else {
+                        await templateFn(
+                            sub.user.phoneNumber,
+                            userName,
+                            expiryDateStr
+                        );
+                    }
 
                     console.log(`[${jobName}] Sent Day ${diffDays} free trial end template to ${sub.user.phoneNumber} (${userName}, Expiry: ${expiryDateStr})`);
                     await new Promise((resolve) => setTimeout(resolve, 150)); // Rate-limit buffer
@@ -486,7 +491,11 @@ export const yogaEndInfoEnglishJob = new CronJob('30 17 * * *', async () => {
  * Sent on Day 7,13 from start date to active free trial users
  */
 export const yoga_end_template1_hindi_job = new CronJob('30 18 * * *', async () => {
-    await processFreeTrialEndReminders(yoga_end_template1_hindi, [7,13], "yoga_end_template1_hindi_job");
+    await processFreeTrialEndReminders(
+        (phone, name, expiryDate) => yoga_end_template1_hindi(phone, expiryDate, name),
+        [7, 13],
+        "yoga_end_template1_hindi_job"
+    );
 }, {
     scheduled: true,
     timezone: "Asia/Kolkata",

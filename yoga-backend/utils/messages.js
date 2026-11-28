@@ -3053,7 +3053,19 @@ export const info_yoga_end_template1 = (number,name,expiryDate)=>{
     })
 }
 
-export const yoga_end_template1_hindi = (number, expiryDate) =>{
+export const yoga_end_template1_hindi = (number, arg2, arg3) => {
+    // Supports:
+    // - (number, expiryDate)
+    // - (number, expiryDate, name)
+    // - (number, name, expiryDate) [handles 3-arg callers automatically]
+    let expiryDate = arg2;
+    let customerName = arg3 || "User";
+
+    if (arg3 && !/\d{2,4}/.test(arg2) && /\d{2,4}/.test(arg3)) {
+        expiryDate = arg3;
+        customerName = arg2;
+    }
+
     return axios.post("https://backend.chatmitra.com/developer/api/send_message", {
         recipient_mobile_number: number,
         messages: [{
@@ -3085,7 +3097,7 @@ export const yoga_end_template1_hindi = (number, expiryDate) =>{
                 ]
             }
         }],
-        customer_name: name
+        customer_name: customerName || "User"
     }, {
         headers: {
             "Content-Type": "application/json",
