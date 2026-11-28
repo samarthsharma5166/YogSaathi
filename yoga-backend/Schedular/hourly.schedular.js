@@ -527,10 +527,10 @@ export const hourlyJob = new CronJob('*/10 * * * *', async () => {
                         ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(activeSub.expiresAt))
                         : "today";
                     console.log("expiryDate", expiryDate);
-                    await yoga_end_template1_hindi(user.phoneNumber, expiryDate);
+                    await yoga_end_template1_hindi(user.phoneNumber, expiryDate, user.name || "Yogi");
                     await new Promise(resolve => setTimeout(resolve, 100));
                 } catch (error) {
-                    console.error(`Error sending yoga_end_info_english to ${user.phoneNumber}:`, error.response?.data || error.message);
+                    console.error(`Error sending yoga_end_template1_hindi to ${user.phoneNumber}:`, error.response?.data || error.message);
                 }
             }
         }
