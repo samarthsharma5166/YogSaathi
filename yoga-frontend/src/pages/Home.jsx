@@ -288,6 +288,7 @@ const HomePage = () => {
         title="YogSaathi - Live Online Yoga Classes & Holistic Wellness Community"
         description="Join YogSaathi for daily interactive live online yoga classes led by expert certified teachers. 7 flexible daily slots (5:00 AM to 7:30 PM) for weight loss, flexibility, meditation & holistic wellness."
         canonical="/"
+        keywords="online yoga classes, live online yoga, improve flexibility & posture, reduce stress & anxiety, enhance strength & balance, increase energy levels, enhance mental focus, enhance mental peace, ashtanga yoga, daily yoga classes, YogSaathi"
       />
 
       {/* Accessible, Keyword-Rich Primary Heading for Search Engines & Visitors */}

@@ -5,6 +5,7 @@ const BASE_URL = "https://yogsaathi.com";
 const DEFAULT_TITLE = "YogSaathi - Live Online Yoga Classes & Holistic Wellness Community";
 const DEFAULT_DESC = "Join YogSaathi for daily interactive live online yoga classes led by expert certified teachers. 7 flexible slots daily (5:00 AM to 7:30 PM) for weight loss, flexibility, meditation & stress relief.";
 const DEFAULT_IMAGE = "https://yogsaathi.com/logomain2.png";
+const DEFAULT_KEYWORDS = "online yoga classes, live online yoga, daily yoga classes, improve flexibility & posture, reduce stress & anxiety, enhance strength & balance, increase energy levels, enhance mental focus, enhance mental peace, ashtanga yoga, YogSaathi";
 
 /**
  * Reusable SEO component for managing document head tags, canonical URLs,
@@ -14,7 +15,7 @@ export default function SEO({
   title = DEFAULT_TITLE,
   description = DEFAULT_DESC,
   canonical,
-  keywords,
+  keywords = DEFAULT_KEYWORDS,
   ogType = "website",
   ogImage = DEFAULT_IMAGE,
   schema,

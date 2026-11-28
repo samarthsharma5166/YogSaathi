@@ -245,7 +245,7 @@ const Ashtanga = () => {
         title="Online Ashtanga Yoga Classes & Primary Series | YogSaathi"
         description="Learn authentic Ashtanga Yoga Primary Series online with certified Indian yoga masters. 1-on-1 and small group live classes with personalized alignment cues."
         canonical="/ashtanga"
-        keywords="ashtanga yoga online, ashtanga primary series, ashtanga classes, vinyasa yoga, authentic ashtanga India, YogSaathi ashtanga"
+        keywords="ashtanga yoga online, ashtanga yoga, ashtanga primary series, enhance strength & balance, improve flexibility & posture, increase energy levels, ashtanga classes, vinyasa yoga, authentic ashtanga India, YogSaathi ashtanga"
       />
       <Toaster position="top-right" />
 

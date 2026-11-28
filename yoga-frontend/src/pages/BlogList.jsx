@@ -58,7 +58,7 @@ export default function PublicBlogList() {
         title="Yoga & Wellness Blogs - Tips, Asanas & Health Guides | YogSaathi"
         description="Explore expert yoga articles, step-by-step asana guides, breathing techniques, nutrition advice, and holistic lifestyle wisdom from YogSaathi masters."
         canonical="/blogs"
-        keywords="yoga blogs, yoga articles, pranayama guides, healthy yogic diet, yoga for wellness, YogSaathi blog"
+        keywords="yoga blogs, yoga articles, pranayama guides, improve flexibility & posture, reduce stress & anxiety, enhance mental focus, enhance mental peace, ashtanga yoga, healthy yogic diet, yoga for wellness, YogSaathi blog"
       />
       <div className=" mx-auto px-4 py-8">
         {/* Header Section */}
