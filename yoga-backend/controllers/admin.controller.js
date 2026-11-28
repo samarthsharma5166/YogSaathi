@@ -569,11 +569,17 @@ export const downloadAttendance = async (req, res) => {
       select: {
         userId: true,
         attended: true,
+        attendedAt: true,
+        createdAt: true,
         yogaClass: {
           select: { date: true }
         }
       },
-      orderBy: { yogaClass: { date: "asc" } }
+      orderBy: [
+        { yogaClass: { date: "asc" } },
+        { attendedAt: "asc" },
+        { createdAt: "asc" }
+      ]
     });
 
     if (attendanceRecords.length === 0) {
@@ -595,15 +601,21 @@ export const downloadAttendance = async (req, res) => {
 
       let userRecords = attendanceByUser.get(record.userId);
       if (!userRecords) {
-        userRecords = { totalPresent: 0, byDate: {} };
+        userRecords = { totalPresent: 0, byDate: {}, timesByDate: {} };
         attendanceByUser.set(record.userId, userRecords);
       }
 
       if (record.attended) {
+        const joinTime = formatISTTime(record.attendedAt || record.createdAt);
+
         // Only increment totalPresent once per calendar day (deduplicate multiple classes in a single day)
         if (userRecords.byDate[dateStr] !== "Present") {
           userRecords.totalPresent += 1;
           userRecords.byDate[dateStr] = "Present";
+          userRecords.timesByDate[dateStr] = joinTime ? [joinTime] : [];
+        } else if (joinTime && !userRecords.timesByDate[dateStr].includes(joinTime)) {
+          // If already marked present today from another slot, append this slot's joining time
+          userRecords.timesByDate[dateStr].push(joinTime);
         }
       } else if (!userRecords.byDate[dateStr]) {
         userRecords.byDate[dateStr] = "Absent";
@@ -618,15 +630,23 @@ export const downloadAttendance = async (req, res) => {
     // Fast O(1) hash map lookup for each user; fills absent/empty days cleanly.
     // =========================================================================
     const attendanceData = users.map(user => {
-      const userData = attendanceByUser.get(user.id) || { totalPresent: 0, byDate: {} };
+      const userData = attendanceByUser.get(user.id) || { totalPresent: 0, byDate: {}, timesByDate: {} };
       const latestSub = user.subscription?.[0];
       const planName = latestSub?.plan?.name || (latestSub?.plan?.isFreeTrial ? "Free Trial" : "N/A");
       const userTypeLabel = latestSub?.plan?.isFreeTrial ? "Free Trial" : (latestSub ? "Subscriber" : "Registered User");
 
-      // Populate each date column: "Present", "Absent", or "-" if not registered for that day
+      // Populate each date column: "Present (06:00 AM)" or "Present (06:00 AM, 07:46 PM)", "Absent", or "-"
       const dateColumns = {};
       for (const d of uniqueDates) {
-        dateColumns[d] = userData.byDate[d] || "-";
+        const status = userData.byDate[d];
+        if (status === "Present") {
+          const times = userData.timesByDate?.[d];
+          dateColumns[d] = times && times.length > 0 
+            ? `Present (${times.join(", ")})` 
+            : "Present";
+        } else {
+          dateColumns[d] = status || "-";
+        }
       }
 
       return {
@@ -675,18 +695,39 @@ export const downloadAttendance = async (req, res) => {
   }
 };
 
+// High-performance reusable DateTimeFormatters (instantiated once to prevent GC overhead on large datasets)
+const istDateStringFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const istDateFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Kolkata",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+});
+
+const istTimeFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Kolkata",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: true,
+});
+
 /**
  * Helper: Converts any date to a standard YYYY-MM-DD string in Asia/Kolkata (IST).
  * Prevents morning class timestamps (e.g. 5:00 AM IST) from shifting to the previous UTC day.
  */
 function getISTDateString(date) {
   if (!date) return "";
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit"
-  }).format(new Date(date));
+  try {
+    return istDateStringFormatter.format(new Date(date));
+  } catch {
+    return "";
+  }
 }
 
 /**
@@ -694,12 +735,23 @@ function getISTDateString(date) {
  */
 function formatISTDate(date) {
   if (!date) return "";
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric"
-  }).format(new Date(date));
+  try {
+    return istDateFormatter.format(new Date(date));
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Helper: Formats an attendance timestamp into a readable 12-hour IST time (e.g. "06:00 AM").
+ */
+function formatISTTime(date) {
+  if (!date) return "";
+  try {
+    return istTimeFormatter.format(new Date(date));
+  } catch {
+    return "";
+  }
 }
 
 /**
