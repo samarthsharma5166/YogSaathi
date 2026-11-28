@@ -7,7 +7,9 @@ import {
     subscription_info_english,
     subscription_info_hindi,
     _free_trial_end,
-    _free_trial_end_hindi
+    _free_trial_end_hindi,
+    yoga_end_info_english,
+    yoga_end_template1_hindi
 } from '../utils/messages.js';
 import { differenceInCalendarDays } from 'date-fns';
 
@@ -450,7 +452,7 @@ export async function processFreeTrialEndReminders(templateFn, targetDays, jobNa
  * Sent on the 7th day and 10th day from the start date to active free trial users
  */
 export const freeTrialEndHindiJob = new CronJob('30 17 * * *', async () => {
-    await processFreeTrialEndReminders(_free_trial_end_hindi, [7, 10], "freeTrialEndHindiJob");
+    await processFreeTrialEndReminders(_free_trial_end_hindi, [10], "freeTrialEndHindiJob");
 }, {
     scheduled: true,
     timezone: "Asia/Kolkata",
@@ -461,10 +463,31 @@ export const freeTrialEndHindiJob = new CronJob('30 17 * * *', async () => {
  * Sent on the 8th day and 12th day from the start date to active free trial users
  */
 export const freeTrialEndEnglishJob = new CronJob('30 17 * * *', async () => {
-    await processFreeTrialEndReminders(_free_trial_end, [8, 12], "freeTrialEndEnglishJob");
+    await processFreeTrialEndReminders(_free_trial_end, [12], "freeTrialEndEnglishJob");
 }, {
     scheduled: true,
     timezone: "Asia/Kolkata",
 });
 
 
+/**
+ * 5:30 PM IST (17:30) -> yoga_end_info_english (English)
+ * Sent on Day 8 and Day 14 from start date to active free trial users
+ */
+export const yogaEndInfoEnglishJob = new CronJob('30 17 * * *', async () => {
+    await processFreeTrialEndReminders(yoga_end_info_english, [8, 14], "yogaEndInfoEnglishJob");
+}, {
+    scheduled: true,
+    timezone: "Asia/Kolkata",
+});
+
+/**
+ * 6:30 PM IST (18:30) -> yoga_end_template1_hindi (Hindi)
+ * Sent on Day 14 from start date to active free trial users
+ */
+export const yoga_end_template1_hindi_job = new CronJob('30 18 * * *', async () => {
+    await processFreeTrialEndReminders(yoga_end_template1_hindi, [14], "yoga_end_template1_hindi_job");
+}, {
+    scheduled: true,
+    timezone: "Asia/Kolkata",
+});
