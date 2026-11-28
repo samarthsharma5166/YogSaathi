@@ -512,13 +512,25 @@ export const hourlyJob = new CronJob('*/10 * * * *', async () => {
 
         if (message.templateName === "yoga_end_template1_hindi"){
             const users = await getUsers(message);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
 
             for (const user of users) {
                 try {
-                    await yoga_end_template1_hindi(user.phoneNumber, user.name || "Yogi");
+                    // Check using expiresAt >= today instead of status
+                    const activeSub =
+                        user.subscription?.find(s => s.plan?.isFreeTrial && new Date(s.expiresAt) >= today) ||
+                        user.subscription?.find(s => !s.plan?.isFreeTrial && new Date(s.expiresAt) >= today) ||
+                        user.subscription?.[0];
+
+                    const expiryDate = activeSub?.expiresAt
+                        ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(activeSub.expiresAt))
+                        : "today";
+                    console.log("expiryDate", expiryDate);
+                    await yoga_end_template1_hindi(user.phoneNumber, expiryDate);
                     await new Promise(resolve => setTimeout(resolve, 100));
                 } catch (error) {
-                    console.error(`Error sending yoga_end_template1_hindi to ${user.phoneNumber}:`, error.response?.data || error.message);
+                    console.error(`Error sending yoga_end_info_english to ${user.phoneNumber}:`, error.response?.data || error.message);
                 }
             }
         }
