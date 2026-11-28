@@ -266,6 +266,10 @@ const templateName = [
     {
         name:"yoga_end_template1_hindi",
         inputs:[]
+    },
+    {
+        name:"yoga_end_info_english",
+        inputs:[]
     }
 ];
 

@@ -1,6 +1,6 @@
 import { CronJob } from 'cron';
 import { prisma } from '../db/db.js';
-import { class_reminder, class_reminder_free_yoga_for_all, confirmation_regn, days_yoga_trial_intimation_hindi, festival_greetings, festival_greetings_christmas_new_year, free_online_yoga_trial_reminder, giftwellness_yogsaathi, ignore_template, info_yoga_end_template1, inputs, join_session__mark_attendance, onetoone_yoga_support, online_free_yoga_trial__joining_details, opi, orientation_program__new, regularity_key_hindi, retreat_info_brochure, session_info, session_particulars, session_reminder, session_reminder__orientation_for_free_trial, session_schedule_notification, share_wellness_14_days_of_free_yoga, subscription_invitation, subscription_offer_, subscription_plan_new_year_offer, template_session_20260627022218, trial_expiry_notification, vijayadashami_greetings, vijaydashmi_greetings_and_referrals, weekly_attendance_status__yogsaathi_sessions, world_meditation_day_greetings, yoga_class_time_details_as_per_ist, yoga_end_template1_hindi, yoga_offer_reminder, yoga_session_info_f, yoga_subscription_offer, yoga_trail_intimation_, yoga_training_1ram, yoga_training_2, yoga_trial_enrolment, yoga_trial_midway_update__reminder, yoga_trial_participation_reminder, yogsaathi_class_attendance_reminder, yogsaathi_communication_channels, yogsaathi_contact_detail, yogsaathi_group_access_update, yogsaathi_payment_link_share, yogsaathi_training_brochure_share, your_weekly_yoga_schedule__access_details } from '../utils/messages.js';
+import { class_reminder, class_reminder_free_yoga_for_all, confirmation_regn, days_yoga_trial_intimation_hindi, festival_greetings, festival_greetings_christmas_new_year, free_online_yoga_trial_reminder, giftwellness_yogsaathi, ignore_template, info_yoga_end_template1, inputs, join_session__mark_attendance, onetoone_yoga_support, online_free_yoga_trial__joining_details, opi, orientation_program__new, regularity_key_hindi, retreat_info_brochure, session_info, session_particulars, session_reminder, session_reminder__orientation_for_free_trial, session_schedule_notification, share_wellness_14_days_of_free_yoga, subscription_invitation, subscription_offer_, subscription_plan_new_year_offer, template_session_20260627022218, trial_expiry_notification, vijayadashami_greetings, vijaydashmi_greetings_and_referrals, weekly_attendance_status__yogsaathi_sessions, world_meditation_day_greetings, yoga_class_time_details_as_per_ist, yoga_end_info_english, yoga_end_template1_hindi, yoga_offer_reminder, yoga_session_info_f, yoga_subscription_offer, yoga_trail_intimation_, yoga_training_1ram, yoga_training_2, yoga_trial_enrolment, yoga_trial_midway_update__reminder, yoga_trial_participation_reminder, yogsaathi_class_attendance_reminder, yogsaathi_communication_channels, yogsaathi_contact_detail, yogsaathi_group_access_update, yogsaathi_payment_link_share, yogsaathi_training_brochure_share, your_weekly_yoga_schedule__access_details } from '../utils/messages.js';
 import { startOfWeek, addDays, format } from "date-fns";
 
 export const hourlyJob = new CronJob('*/10 * * * *', async () => {
@@ -519,6 +519,32 @@ export const hourlyJob = new CronJob('*/10 * * * *', async () => {
                     await new Promise(resolve => setTimeout(resolve, 100));
                 } catch (error) {
                     console.error(`Error sending yoga_end_template1_hindi to ${user.phoneNumber}:`, error.response?.data || error.message);
+                }
+            }
+        }
+
+
+        if (message.templateName === "yoga_end_info_english") {
+            const users = await getUsers(message);
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            for (const user of users) {
+                try {
+                    // Check using expiresAt >= today instead of status
+                    const activeSub =
+                        user.subscription?.find(s => s.plan?.isFreeTrial && new Date(s.expiresAt) >= today) ||
+                        user.subscription?.find(s => !s.plan?.isFreeTrial && new Date(s.expiresAt) >= today) ||
+                        user.subscription?.[0];
+
+                    const expiryDate = activeSub?.expiresAt
+                        ? new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(activeSub.expiresAt))
+                        : "today";
+                    console.log("expiryDate",expiryDate);
+                    await yoga_end_info_english(user.phoneNumber, user.name || "Yogi", expiryDate);
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                } catch (error) {
+                    console.error(`Error sending yoga_end_info_english to ${user.phoneNumber}:`, error.response?.data || error.message);
                 }
             }
         }
