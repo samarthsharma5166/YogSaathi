@@ -388,13 +388,27 @@ export const downloadAttendance = async (req, res) => {
       role: usertype === "ADMIN" ? "ADMIN" : { not: "ADMIN" }
     };
 
-    // Helper: builds Prisma subscription condition for active status / date window
+    // Helper: builds Prisma subscription condition for active status / date window.
+    // Checks both startDate and createdAt within [uStart, uEnd] to accurately match
+    // users who registered in that date range (free trials start tomorrow upon signup).
     const activeSubCondition = (isTrial) => {
       const cond = { plan: { isFreeTrial: isTrial } };
       if (uStart || uEnd) {
-        // Interval overlap: subscription started before window end AND expires after window start
-        if (uEnd) cond.startDate = { lte: uEnd };
-        if (uStart) cond.expiresAt = { gte: uStart };
+        // User registration / subscription start must lie strictly during [uStart, uEnd]
+        cond.OR = [
+          {
+            startDate: {
+              ...(uStart && { gte: uStart }),
+              ...(uEnd && { lte: uEnd }),
+            }
+          },
+          {
+            createdAt: {
+              ...(uStart && { gte: uStart }),
+              ...(uEnd && { lte: uEnd }),
+            }
+          }
+        ];
       } else {
         // Default to currently active if no cohort date filter is provided
         cond.status = "active";
@@ -406,7 +420,11 @@ export const downloadAttendance = async (req, res) => {
     if (usertype === "Active-Free-Trial") {
       userWhere.subscription = {
         some: activeSubCondition(true),
-        none: activeSubCondition(false), // Exclude users who converted to an active paid plan
+        none: {
+          plan: { isFreeTrial: false },
+          status: "active",
+          expiresAt: { gte: now }
+        }, // Exclude users who converted to an active paid plan
       };
     } else if (usertype === "Active-Subscribers") {
       userWhere.subscription = {
@@ -414,20 +432,57 @@ export const downloadAttendance = async (req, res) => {
       };
     } else if (usertype === "Inactive-Free-Trial") {
       userWhere.subscription = {
-        some: { plan: { isFreeTrial: true } },
-        none: { expiresAt: { gte: uStart || now } }, // Has trial, but none active
+        some: {
+          plan: { isFreeTrial: true },
+          ...(uStart || uEnd ? {
+            OR: [
+              {
+                startDate: {
+                  ...(uStart && { gte: uStart }),
+                  ...(uEnd && { lte: uEnd }),
+                }
+              },
+              {
+                createdAt: {
+                  ...(uStart && { gte: uStart }),
+                  ...(uEnd && { lte: uEnd }),
+                }
+              }
+            ]
+          } : {})
+        },
+        none: { expiresAt: { gte: uEnd || now } }, // Has trial, but none active
       };
     } else if (usertype === "Inactive-Subscribers" || usertype === "Inactive-Subscriber") {
       userWhere.subscription = {
-        some: { plan: { isFreeTrial: false } },
-        none: { expiresAt: { gte: uStart || now } }, // Has paid plan, but none active
+        some: {
+          plan: { isFreeTrial: false },
+          ...(uStart || uEnd ? {
+            OR: [
+              {
+                startDate: {
+                  ...(uStart && { gte: uStart }),
+                  ...(uEnd && { lte: uEnd }),
+                }
+              },
+              {
+                createdAt: {
+                  ...(uStart && { gte: uStart }),
+                  ...(uEnd && { lte: uEnd }),
+                }
+              }
+            ]
+          } : {})
+        },
+        none: { expiresAt: { gte: uEnd || now } }, // Has paid plan, but none active
       };
     } else if (usertype === "New-Users") {
       userWhere.subscription = { none: {} };
       if (uStart || uEnd) {
-        userWhere.createdAt = {};
-        if (uStart) userWhere.createdAt.gte = uStart;
-        if (uEnd) userWhere.createdAt.lte = uEnd;
+        userWhere.createdAt = {
+          ...(uStart && { gte: uStart }),
+          ...(uEnd && { lte: uEnd }),
+        };
       }
     } else if (usertype === "ALL" && (uStart || uEnd)) {
       userWhere.OR = [
@@ -440,8 +495,20 @@ export const downloadAttendance = async (req, res) => {
         {
           subscription: {
             some: {
-              ...(uEnd && { startDate: { lte: uEnd } }),
-              ...(uStart && { expiresAt: { gte: uStart } }),
+              OR: [
+                {
+                  startDate: {
+                    ...(uStart && { gte: uStart }),
+                    ...(uEnd && { lte: uEnd }),
+                  }
+                },
+                {
+                  createdAt: {
+                    ...(uStart && { gte: uStart }),
+                    ...(uEnd && { lte: uEnd }),
+                  }
+                }
+              ]
             }
           }
         }
@@ -459,8 +526,10 @@ export const downloadAttendance = async (req, res) => {
         createdAt: true,
         subscription: {
           orderBy: { createdAt: "desc" },
-          take: 1, // Only retrieve the latest subscription for plan label display
+          take: 1, // Retrieve latest subscription for plan labels and active dates
           select: {
+            startDate: true,
+            expiresAt: true,
             plan: { 
               select: { 
                 name: true, 
@@ -562,6 +631,8 @@ export const downloadAttendance = async (req, res) => {
         Phone: user.phoneNumber,
         Email: user.email || "N/A",
         "Registration Date": formatISTDate(user.createdAt),
+        "Plan Start Date": latestSub?.startDate ? formatISTDate(latestSub.startDate) : "-",
+        "Plan Expiry Date": latestSub?.expiresAt ? formatISTDate(latestSub.expiresAt) : "-",
         "User Type": userTypeLabel,
         "Plan Name": planName,
         "Total Attendance": userData.totalPresent,
@@ -575,6 +646,8 @@ export const downloadAttendance = async (req, res) => {
       "Phone",
       "Email",
       "Registration Date",
+      "Plan Start Date",
+      "Plan Expiry Date",
       "User Type",
       "Plan Name",
       "Total Attendance",

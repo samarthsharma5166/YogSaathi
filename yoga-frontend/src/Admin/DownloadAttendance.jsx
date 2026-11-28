@@ -125,12 +125,12 @@ const DownloadAttendance = () => {
           <div className="flex items-center gap-2 border-b border-green-100/80 pb-3">
             <Users className="w-4 h-4 text-green-700" />
             <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider">
-              1. User Selection & Duration Filter
+              1. User Selection & Registration Duration
             </h3>
           </div>
           
           <p className="text-xs text-gray-600 leading-relaxed">
-            Select the category of users and the timeframe when their plan or trial was active (e.g., <strong>1 Jan 2025 to 2 Feb 2025</strong>).
+            Select the category of users and their registration window (e.g., <strong>1 Jan 2025 to 2 Feb 2025</strong>). Only users whose registration / trial start date falls strictly within these dates are included.
           </p>
 
           <div className="space-y-3">
@@ -158,7 +158,7 @@ const DownloadAttendance = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  User Start Date
+                  User Start Date (Registration From)
                 </label>
                 <div className="relative">
                   <input
@@ -173,7 +173,7 @@ const DownloadAttendance = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  User End Date
+                  User End Date (Registration To)
                 </label>
                 <div className="relative">
                   <input
@@ -194,18 +194,18 @@ const DownloadAttendance = () => {
           <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
             <Calendar className="w-4 h-4 text-slate-700" />
             <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider">
-              2. Attendance Date Range Filter
+              2. Attendance Date Range Filter (Optional)
             </h3>
           </div>
 
           <p className="text-xs text-gray-600 leading-relaxed">
-            Specify the date up to which attendance records should be collected (e.g., <strong>attendance till 12 Feb 2025</strong>).
+            Specify the end date up to which attendance records should be collected (e.g., <strong>attendance till 12 Feb 2025</strong>). If left empty, attendance is strictly collected between User Start Date and User End Date.
           </p>
 
           <div className="space-y-3">
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">
-                Attendance Till Date (End Date) <span className="text-green-600 font-bold">*</span>
+                Attendance Till Date (Optional - Defaults to User End Date)
               </label>
               <div className="relative">
                 <input
@@ -218,7 +218,7 @@ const DownloadAttendance = () => {
                 <Calendar className="absolute left-3 top-3 h-4 w-4 text-gray-400 pointer-events-none" />
               </div>
               <p className="text-[11px] text-gray-500 mt-1">
-                If left empty, defaults to the User End Date.
+                Leave empty to only export attendance between User Start Date and User End Date.
               </p>
             </div>
 
@@ -254,14 +254,14 @@ const DownloadAttendance = () => {
           <p className="text-xs text-gray-700 leading-relaxed">
             Will export <strong>{userType[filter]}</strong> users
             {userStartDate && userEndDate ? (
-              <> active between <strong>{userStartDate}</strong> and <strong>{userEndDate}</strong></>
+              <> registered between <strong>{userStartDate}</strong> and <strong>{userEndDate}</strong></>
             ) : (
-              <> (all active periods)</>
+              <> (all registration periods)</>
             )}
             {attendanceEndDate ? (
-              <>, with attendance records tracked up to <strong>{attendanceEndDate}</strong>.</>
+              <>, with attendance records tracked from <strong>{attendanceStartDate || userStartDate || "the start"}</strong> up to <strong>{attendanceEndDate}</strong>.</>
             ) : userEndDate ? (
-              <>, with attendance records tracked up to <strong>{userEndDate}</strong>.</>
+              <>, with attendance records tracked between <strong>{attendanceStartDate || userStartDate || "the start"}</strong> and <strong>{userEndDate}</strong>.</>
             ) : (
               <>, with all available class attendance records.</>
             )}
@@ -271,10 +271,10 @@ const DownloadAttendance = () => {
               <CheckCircle2 className="w-3 h-3" /> Registration Date
             </span>
             <span className="inline-flex items-center gap-1 text-green-700 font-medium">
-              <CheckCircle2 className="w-3 h-3" /> Total Attendance Count
+              <CheckCircle2 className="w-3 h-3" /> Plan Start & Expiry
             </span>
             <span className="inline-flex items-center gap-1 text-green-700 font-medium">
-              <CheckCircle2 className="w-3 h-3" /> Plan Type
+              <CheckCircle2 className="w-3 h-3" /> Total Attendance Count
             </span>
             <span className="inline-flex items-center gap-1 text-green-700 font-medium">
               <CheckCircle2 className="w-3 h-3" /> Daily Present / Absent Breakdown
