@@ -600,8 +600,11 @@ export const downloadAttendance = async (req, res) => {
       }
 
       if (record.attended) {
-        userRecords.totalPresent += 1;
-        userRecords.byDate[dateStr] = "Present";
+        // Only increment totalPresent once per calendar day (deduplicate multiple classes in a single day)
+        if (userRecords.byDate[dateStr] !== "Present") {
+          userRecords.totalPresent += 1;
+          userRecords.byDate[dateStr] = "Present";
+        }
       } else if (!userRecords.byDate[dateStr]) {
         userRecords.byDate[dateStr] = "Absent";
       }
