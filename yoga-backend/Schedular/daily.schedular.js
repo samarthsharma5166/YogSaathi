@@ -483,10 +483,10 @@ export const yogaEndInfoEnglishJob = new CronJob('30 17 * * *', async () => {
 
 /**
  * 6:30 PM IST (18:30) -> yoga_end_template1_hindi (Hindi)
- * Sent on Day 14 from start date to active free trial users
+ * Sent on Day 7,13 from start date to active free trial users
  */
 export const yoga_end_template1_hindi_job = new CronJob('30 18 * * *', async () => {
-    await processFreeTrialEndReminders(yoga_end_template1_hindi, [14], "yoga_end_template1_hindi_job");
+    await processFreeTrialEndReminders(yoga_end_template1_hindi, [7,13], "yoga_end_template1_hindi_job");
 }, {
     scheduled: true,
     timezone: "Asia/Kolkata",
