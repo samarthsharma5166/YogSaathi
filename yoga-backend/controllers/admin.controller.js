@@ -352,146 +352,289 @@ export const removeUser = async (req, res) => {
 
 export const downloadAttendance = async (req, res) => {
   try {
-    const { usertype, startDate, endDate } = req.query;
+    const { 
+      usertype = "ALL", 
+      startDate, 
+      endDate, 
+      userStartDate, 
+      userEndDate, 
+      attendanceStartDate, 
+      attendanceEndDate 
+    } = req.query;
+
+    // Normalize parameter names for backward compatibility:
+    // Filter 1: User cohort window (defaults to startDate/endDate if userStartDate/userEndDate are not passed)
+    const uStartStr = userStartDate || startDate;
+    const uEndStr = userEndDate || endDate;
+
+    // Filter 2: Attendance tracking cutoff (defaults to user cohort end date if not specified)
+    const aEndStr = attendanceEndDate || uEndStr;
+    const aStartStr = attendanceStartDate || uStartStr;
+
+    // Parse date boundaries into strict IST (+05:30) timestamps.
+    // Setting uStart/aStart to 00:00:00 and uEnd/aEnd to 23:59:59.999 IST ensures full-day coverage.
+    const uStart = uStartStr ? new Date(`${uStartStr}T00:00:00+05:30`) : null;
+    const uEnd = uEndStr ? new Date(`${uEndStr}T23:59:59.999+05:30`) : null;
+    const aStart = aStartStr ? new Date(`${aStartStr}T00:00:00+05:30`) : null;
+    const aEnd = aEndStr ? new Date(`${aEndStr}T23:59:59.999+05:30`) : null;
+
     const now = new Date();
 
-    let users = [];
-    const whereClause = {};
+    // =========================================================================
+    // ⚡ STEP 1: DATABASE-LEVEL FILTERING (Indexed SQL Queries via Prisma)
+    // Avoids loading all users into Node.js RAM; lets MySQL filter with indexes.
+    // =========================================================================
+    const userWhere = {
+      role: usertype === "ADMIN" ? "ADMIN" : { not: "ADMIN" }
+    };
 
-    if (startDate && endDate) {
-      whereClause.createdAt = {
-        gte: new Date(startDate),
-        lte: new Date(endDate),
+    // Helper: builds Prisma subscription condition for active status / date window
+    const activeSubCondition = (isTrial) => {
+      const cond = { plan: { isFreeTrial: isTrial } };
+      if (uStart || uEnd) {
+        // Interval overlap: subscription started before window end AND expires after window start
+        if (uEnd) cond.startDate = { lte: uEnd };
+        if (uStart) cond.expiresAt = { gte: uStart };
+      } else {
+        // Default to currently active if no cohort date filter is provided
+        cond.status = "active";
+        cond.expiresAt = { gte: now };
+      }
+      return cond;
+    };
+
+    if (usertype === "Active-Free-Trial") {
+      userWhere.subscription = {
+        some: activeSubCondition(true),
+        none: activeSubCondition(false), // Exclude users who converted to an active paid plan
+      };
+    } else if (usertype === "Active-Subscribers") {
+      userWhere.subscription = {
+        some: activeSubCondition(false),
+      };
+    } else if (usertype === "Inactive-Free-Trial") {
+      userWhere.subscription = {
+        some: { plan: { isFreeTrial: true } },
+        none: { expiresAt: { gte: uStart || now } }, // Has trial, but none active
+      };
+    } else if (usertype === "Inactive-Subscribers" || usertype === "Inactive-Subscriber") {
+      userWhere.subscription = {
+        some: { plan: { isFreeTrial: false } },
+        none: { expiresAt: { gte: uStart || now } }, // Has paid plan, but none active
+      };
+    } else if (usertype === "New-Users") {
+      userWhere.subscription = { none: {} };
+      if (uStart || uEnd) {
+        userWhere.createdAt = {};
+        if (uStart) userWhere.createdAt.gte = uStart;
+        if (uEnd) userWhere.createdAt.lte = uEnd;
+      }
+    } else if (usertype === "ALL" && (uStart || uEnd)) {
+      userWhere.OR = [
+        {
+          createdAt: {
+            ...(uStart && { gte: uStart }),
+            ...(uEnd && { lte: uEnd }),
+          }
+        },
+        {
+          subscription: {
+            some: {
+              ...(uEnd && { startDate: { lte: uEnd } }),
+              ...(uStart && { expiresAt: { gte: uStart } }),
+            }
+          }
+        }
+      ];
+    }
+
+    // Query ONLY the matched cohort from MySQL with lean field selection
+    const users = await prisma.user.findMany({
+      where: userWhere,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phoneNumber: true,
+        createdAt: true,
+        subscription: {
+          orderBy: { createdAt: "desc" },
+          take: 1, // Only retrieve the latest subscription for plan label display
+          select: {
+            plan: { 
+              select: { 
+                name: true, 
+                isFreeTrial: true 
+              } 
+            }
+          }
+        }
+      },
+      orderBy: { createdAt: "asc" },
+    });
+
+    if (users.length === 0) {
+      return res.status(404).json({
+        error: "No users found matching the selected user criteria and duration."
+      });
+    }
+
+    // =========================================================================
+    // ⚡ STEP 2: LEAN ATTENDANCE QUERY (Selective Fields, No Redundant Joins)
+    // Pulls only the attendance records for the matched user IDs within cutoff
+    // =========================================================================
+    const userIDs = users.map(u => u.id);
+    const attendanceWhere = { userId: { in: userIDs } };
+
+    if (aStart || aEnd) {
+      attendanceWhere.yogaClass = {
+        date: {
+          ...(aStart && { gte: aStart }),
+          ...(aEnd && { lte: aEnd }),
+        }
       };
     }
 
-    if (usertype === "ALL") {
-      users = await prisma.user.findMany({
-        include: {
-          subscription: {
-            orderBy: {
-              createdAt: 'desc',
-            },
-            include: {
-              plan: true,
-            },
-          },
-        },
-      });
-    } else if (usertype === "ADMIN") {
-
-      users = await prisma.user.findMany({
-        where: {
-          role: "ADMIN"
-        },
-      });
-    } else {
-      const allUsers = await prisma.user.findMany({
-        include: {
-          subscription: {
-            orderBy: {
-              createdAt: 'desc',
-            },
-            include: {
-              plan: true,
-            },
-          },
-        },
-      });
-
-      users = allUsers.filter(user => {
-        if (user.subscription.length === 0) {
-          if (usertype === "New-Users") {
-            return true;
-          }
-          return false;
-        }
-
-        const activePaidSub = user.subscription?.find(s => !s.plan.isFreeTrial && (s.status === "active" || !s.status) && new Date(s.expiresAt) >= now);
-        const activeTrialSub = user.subscription?.find(s => s.plan.isFreeTrial && (s.status === "active" || !s.status) && new Date(s.expiresAt) >= now);
-        const hasTrial = user.subscription?.some(s => s.plan.isFreeTrial);
-        const hasPaid = user.subscription?.some(s => !s.plan.isFreeTrial);
-
-        switch (usertype) {
-          case "Active-Free-Trial":
-            return !!activeTrialSub;
-          case "Inactive-Free-Trial":
-            return hasTrial && !activeTrialSub && !activePaidSub;
-          case "Active-Subscribers":
-            return !!activePaidSub;
-          case "Inactive-Subscriber":
-          case "Inactive-Subscribers":
-            return hasPaid && !activePaidSub;
-          default:
-            return false;
-        }
-      });
-    }
-
-    const userIDs = users.map(user => user.id);
-
     const attendanceRecords = await prisma.attendance.findMany({
-      where: {
-        userId: { in: userIDs },
+      where: attendanceWhere,
+      select: {
+        userId: true,
+        attended: true,
         yogaClass: {
-          date: {
-            gte: new Date(startDate),
-            lte: new Date(endDate)
-          }
+          select: { date: true }
         }
       },
-      include: {
-        user: true,
-        yogaClass: true,
-      },
+      orderBy: { yogaClass: { date: "asc" } }
     });
 
     if (attendanceRecords.length === 0) {
-      throw new Error("No attendance records found for the selected criteria.");
-      return
+      return res.status(404).json({
+        error: "No attendance records found for the selected users and date range."
+      });
     }
 
-    
-    const attendanceData = users.map(user => {
-      const userAttendance = attendanceRecords.filter(
-        record => record.userId === user.id
-      );
+    // =========================================================================
+    // ⚡ STEP 3: O(1) HASH MAP GROUPING (Eliminates O(N*M) Quadratic Bottleneck)
+    // Pre-indexes attendance records by userId in a single O(M) pass.
+    // =========================================================================
+    const datesSet = new Set();
+    const attendanceByUser = new Map();
 
-      const attendance = userAttendance.reduce((acc, record) => {
-        const classDate = record.yogaClass.date.toISOString().split("T")[0];
-        acc[classDate] = record.attended ? "Present" : "Absent";
-        return acc;
-      }, {});
+    for (const record of attendanceRecords) {
+      const dateStr = getISTDateString(record.yogaClass.date);
+      datesSet.add(dateStr);
+
+      let userRecords = attendanceByUser.get(record.userId);
+      if (!userRecords) {
+        userRecords = { totalPresent: 0, byDate: {} };
+        attendanceByUser.set(record.userId, userRecords);
+      }
+
+      if (record.attended) {
+        userRecords.totalPresent += 1;
+        userRecords.byDate[dateStr] = "Present";
+      } else if (!userRecords.byDate[dateStr]) {
+        userRecords.byDate[dateStr] = "Absent";
+      }
+    }
+
+    // Unique sorted class dates for CSV column headers
+    const uniqueDates = Array.from(datesSet).sort();
+
+    // =========================================================================
+    // ⚡ STEP 4: BUILD CSV DATA (O(N) Rapid Linear Mapping)
+    // Fast O(1) hash map lookup for each user; fills absent/empty days cleanly.
+    // =========================================================================
+    const attendanceData = users.map(user => {
+      const userData = attendanceByUser.get(user.id) || { totalPresent: 0, byDate: {} };
+      const latestSub = user.subscription?.[0];
+      const planName = latestSub?.plan?.name || (latestSub?.plan?.isFreeTrial ? "Free Trial" : "N/A");
+      const userTypeLabel = latestSub?.plan?.isFreeTrial ? "Free Trial" : (latestSub ? "Subscriber" : "Registered User");
+
+      // Populate each date column: "Present", "Absent", or "-" if not registered for that day
+      const dateColumns = {};
+      for (const d of uniqueDates) {
+        dateColumns[d] = userData.byDate[d] || "-";
+      }
 
       return {
-        Name: user.name,
-        Email: user.email,
+        Name: user.name || "N/A",
         Phone: user.phoneNumber,
-        ...attendance,
+        Email: user.email || "N/A",
+        "Registration Date": formatISTDate(user.createdAt),
+        "User Type": userTypeLabel,
+        "Plan Name": planName,
+        "Total Attendance": userData.totalPresent,
+        ...dateColumns,
       };
     });
 
-    const fields = ['Name', 'Email', 'Phone', ...getUniqueDates(attendanceRecords)];
+    // Final CSV Header Ordering
+    const fields = [
+      "Name",
+      "Phone",
+      "Email",
+      "Registration Date",
+      "User Type",
+      "Plan Name",
+      "Total Attendance",
+      ...uniqueDates
+    ];
+
     const json2csvParser = new Parser({ fields });
     const csv = json2csvParser.parse(attendanceData);
 
-    res.header('Content-Type', 'text/csv');
-    res.attachment('attendance.csv');
-    res.send(csv);
+    // Dynamic descriptive filename
+    const filename = `attendance_${usertype}_${uStartStr || 'all'}_to_${aEndStr || 'latest'}.csv`;
+    res.header("Content-Type", "text/csv");
+    res.attachment(filename);
+    return res.send(csv);
 
   } catch (err) {
-    console.log(err)
-    res.status(500).json({
-      error: "Failed to fetch users.",
+    console.error("Error in downloadAttendance:", err);
+    return res.status(500).json({
+      error: "Failed to download attendance.",
       details: err.message,
     });
   }
 };
 
+/**
+ * Helper: Converts any date to a standard YYYY-MM-DD string in Asia/Kolkata (IST).
+ * Prevents morning class timestamps (e.g. 5:00 AM IST) from shifting to the previous UTC day.
+ */
+function getISTDateString(date) {
+  if (!date) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(new Date(date));
+}
+
+/**
+ * Helper: Formats a Date object into a readable DD/MM/YYYY string in Asia/Kolkata (IST).
+ */
+function formatISTDate(date) {
+  if (!date) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }).format(new Date(date));
+}
+
+/**
+ * Helper: Extracts unique sorted dates (YYYY-MM-DD in IST) from an array of attendance records.
+ */
 function getUniqueDates(records) {
   const dates = new Set();
   records.forEach(r => {
-    dates.add(r.yogaClass.date.toISOString().split("T")[0]);
+    if (r.yogaClass?.date) {
+      dates.add(getISTDateString(r.yogaClass.date));
+    }
   });
   return Array.from(dates).sort();
 }

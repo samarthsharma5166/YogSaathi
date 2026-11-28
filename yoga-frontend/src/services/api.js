@@ -80,12 +80,19 @@ export const getAllUsersFromDb = (usertype, startDate, endDate) => {
   }
   return API.get(url);
 }
-export const downloadAttendance = (usertype, startDate, endDate) => {
-  let url = `/admin/attendance?usertype=${usertype}`;
-  if (startDate && endDate) {
-    url += `&startDate=${startDate}&endDate=${endDate}`;
+export const downloadAttendance = (usertypeOrParams, startDate, endDate, attendanceEndDate, attendanceStartDate) => {
+  let params = {};
+  if (typeof usertypeOrParams === "object" && usertypeOrParams !== null) {
+    params = usertypeOrParams;
+  } else {
+    params.usertype = usertypeOrParams;
+    if (startDate) params.userStartDate = startDate;
+    if (endDate) params.userEndDate = endDate;
+    if (attendanceEndDate) params.attendanceEndDate = attendanceEndDate;
+    if (attendanceStartDate) params.attendanceStartDate = attendanceStartDate;
   }
-  return API.get(url, {
+  return API.get(`/admin/attendance`, {
+    params,
     responseType: "blob",
   });
 };
