@@ -7,6 +7,57 @@ import fs from 'fs'
 import { generateYogaInvoice } from "../utils/generateInvoice.js";
 import { invoice_subscription_plan } from "../utils/messages.js";
 
+const PROMO_CODES_CONFIG = {
+  WELCOME2027: {
+    code: "WELCOME2027",
+    currency: "INR",
+    discountsByMonthDuration: { 12: 600, 6: 500, 3: 300, 1: 100 },
+    finalPricesByMonthDuration: { 12: 2499, 6: 1999, 3: 1099, 1: 399 },
+  },
+};
+
+function resolvePromoPricing(promocode, plan, isIndian) {
+  if (!promocode) {
+    return { appliedPromo: null, discountAmount: 0, finalUnitPrice: null, error: null };
+  }
+
+  const normalizedPromo = String(promocode).trim().toUpperCase();
+  const promo = PROMO_CODES_CONFIG[normalizedPromo];
+
+  if (!promo) {
+    return { appliedPromo: null, discountAmount: 0, finalUnitPrice: null, error: "Invalid or expired promo code" };
+  }
+
+  if (!isIndian) {
+    return {
+      appliedPromo: null,
+      discountAmount: 0,
+      finalUnitPrice: null,
+      error: `Promo code ${promo.code} is valid for INR payments only`,
+    };
+  }
+
+  const isMonthPlan = plan.durationType === "MONTH";
+  const finalUnitPrice = isMonthPlan ? promo.finalPricesByMonthDuration[plan.duration] : undefined;
+  const discountAmount = isMonthPlan ? promo.discountsByMonthDuration[plan.duration] : undefined;
+
+  if (!finalUnitPrice || !discountAmount) {
+    return {
+      appliedPromo: null,
+      discountAmount: 0,
+      finalUnitPrice: null,
+      error: `Promo code ${promo.code} is not valid for this plan`,
+    };
+  }
+
+  return {
+    appliedPromo: promo.code,
+    discountAmount,
+    finalUnitPrice,
+    error: null,
+  };
+}
+
 // 1. Create Razorpay Order
 export const createOrder = async (req, res) => {
   try {
@@ -72,17 +123,17 @@ export const createOrder = async (req, res) => {
     const isIndian = isIndianNumber(phoneNumber);
     const currency = isIndian ? "INR" : "USD";
 
-    // Reject promo codes if attempted
-    if (promocode) {
+    const promoResult = resolvePromoPricing(promocode, plan, isIndian);
+    if (promoResult.error) {
       return res.status(400).json({
         success: false,
-        message: "Invalid or expired promo code",
+        message: promoResult.error,
       });
     }
 
-    const amount = isIndian
-      ? (plan.inrPrice ? plan.inrPrice * 100 : 0)
-      : (plan.usdPrice ? plan.usdPrice * 100 : 0);
+    const baseUnitPrice = isIndian ? plan.inrPrice : plan.usdPrice;
+    const unitPrice = promoResult.finalUnitPrice ?? baseUnitPrice;
+    const amount = unitPrice ? unitPrice * 100 : 0;
 
     if (amount <= 0) {
       return res.status(400).json({ success: false, message: "Invalid plan pricing" });
@@ -94,17 +145,19 @@ export const createOrder = async (req, res) => {
     };
 
     const order = await razorpay.orders.create(options);
-  
 
     const payment = await prisma.payment.create({
       data: {
         razorpay_order_id: order.id,
         userId: user.id,
         planId: planId,
-        amount: amount * 100,
+        amount: unitPrice,
         currency,
         status: "PENDING",
-        startDate
+        startDate,
+        ...(promoResult.appliedPromo && {
+          verificationNote: `Promo code ${promoResult.appliedPromo} applied (₹${promoResult.discountAmount} off)`,
+        }),
       },
     });
 
@@ -115,8 +168,10 @@ export const createOrder = async (req, res) => {
       currency: order.currency,
       key: process.env.KEY_ID,
       plan,
-      userId:user.id,
-      paymentId: payment.id
+      userId: user.id,
+      paymentId: payment.id,
+      appliedPromo: promoResult.appliedPromo,
+      finalPrice: unitPrice,
     });
   } catch (error) {
     console.error(error);
@@ -283,6 +338,17 @@ export const fulfillSubscription = async (razorpay_order_id, razorpay_payment_id
   const invoiceNo = `YS${year}${shortId.toUpperCase()}`;
 
   // 6. Generate Invoice
+  const matchedPromoKey = Object.keys(PROMO_CODES_CONFIG).find((code) =>
+    existingPayment.verificationNote?.toUpperCase().includes(code)
+  );
+  const promoCheck = matchedPromoKey
+    ? resolvePromoPricing(matchedPromoKey, plan, isIndian)
+    : { appliedPromo: null, finalUnitPrice: null };
+  const invoiceAmount = promoCheck.finalUnitPrice ?? (isIndian ? plan.inrPrice : plan.usdPrice);
+  const invoiceDescription = promoCheck.appliedPromo
+    ? `${plan.name} – Online Yoga (Promo Code: ${promoCheck.appliedPromo})`
+    : `${plan.name} – Online Yoga`;
+
   const invoicePath = await generateYogaInvoice({
     invoiceNo: invoiceNo,
     dateOfIssue: new Date().toLocaleDateString(),
@@ -294,8 +360,8 @@ export const fulfillSubscription = async (razorpay_order_id, razorpay_payment_id
     programEnd: expiresAt.toLocaleDateString(),
     referralDays,
     finalEndDate: finalEndDate.toLocaleDateString(),
-    description: `${plan.name} – Online Yoga`,
-    amount: isIndian ? plan.inrPrice : plan.usdPrice,
+    description: invoiceDescription,
+    amount: invoiceAmount,
     amountType: isIndian ? "INR" : "USD"
   });
 

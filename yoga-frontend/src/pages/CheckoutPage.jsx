@@ -7,6 +7,11 @@ import "./CSS/phoneinput.css";
 import { motion } from "framer-motion";
 import toast from "react-hot-toast";
 import CustomPhoneInput from "../components/CustomPhoneInput";
+import {
+    evaluatePromoForPlan,
+    isValidPromoCode,
+    normalizePromoCode,
+} from "../config/promoCodes";
 import { 
     Lock, 
     CreditCard, 
@@ -17,7 +22,9 @@ import {
     ArrowLeft, 
     Sparkles, 
     Info,
-    Phone
+    Phone,
+    Tag,
+    X
 } from "lucide-react";
 
 const CheckoutPage = () => {
@@ -39,11 +46,26 @@ const CheckoutPage = () => {
         startDate: ""
     });
 
+    const isUSD = searchParams.get("currency") === "USD";
+    const [promocode, setPromocode] = useState("");
+    const [appliedPromo, setAppliedPromo] = useState(null);
+    const [promoError, setPromoError] = useState("");
+
     useEffect(() => {
         const fetchPlan = async () => {
             try {
                 const response = await getPlanById(planId);
-                setPlan(response.data);
+                const fetchedPlan = response.data;
+                setPlan(fetchedPlan);
+
+                const urlPromo = searchParams.get("promo");
+                if (urlPromo && isValidPromoCode(urlPromo)) {
+                    const check = evaluatePromoForPlan(urlPromo, fetchedPlan, isUSD ? "USD" : "INR");
+                    if (check.isApplied) {
+                        setPromocode(check.code);
+                        setAppliedPromo(check.code);
+                    }
+                }
             } catch (error) {
                 console.error("Failed to fetch plan", error);
             } finally {
@@ -51,7 +73,7 @@ const CheckoutPage = () => {
             }
         };
         fetchPlan();
-    }, [planId]);
+    }, [planId, searchParams, isUSD]);
 
     const handleInputChange = (e) => {
         setFormData((prev) => ({
@@ -75,6 +97,33 @@ const CheckoutPage = () => {
         setFormData({ ...formData, startDate: selectedDate });
     };
 
+    const handleApplyPromo = () => {
+        const cleaned = normalizePromoCode(promocode);
+        if (!cleaned) {
+            setPromoError("Please enter a promo code");
+            toast.error("Please enter a promo code");
+            return;
+        }
+        const result = evaluatePromoForPlan(cleaned, plan, isUSD ? "USD" : "INR");
+        if (!result.isApplied) {
+            setAppliedPromo(null);
+            setPromoError(result.error || "Invalid or expired promo code");
+            toast.error(result.error || "Invalid or expired promo code");
+            return;
+        }
+        setAppliedPromo(result.code);
+        setPromocode(result.code);
+        setPromoError("");
+        toast.success(`Promo code ${result.code} applied! ₹${result.discountAmount}/- OFF`);
+    };
+
+    const handleRemovePromo = () => {
+        setAppliedPromo(null);
+        setPromocode("");
+        setPromoError("");
+        toast("Promo code removed");
+    };
+
     const handleCheckout = async () => {
         try {
             // Validate required fields before calling backend
@@ -94,6 +143,7 @@ const CheckoutPage = () => {
                 phoneNumber: formData.phone,
                 planName: plan.name,
                 startDate: formData.startDate,
+                promocode: appliedPromo || undefined,
             });
 
             if (orderResponse.data.success === false) {
@@ -199,8 +249,8 @@ const CheckoutPage = () => {
         );
     }
 
-    const isUSD = searchParams.get("currency") === "USD";
-    const discountPrice = plan.orignalPrice - plan.inrPrice;
+    const promoPricing = evaluatePromoForPlan(appliedPromo, plan, isUSD ? "USD" : "INR");
+    const finalInrPrice = promoPricing.isApplied ? promoPricing.finalPrice : plan.inrPrice;
 
     // Dynamically retrieve plan features based on duration
     const getFeatures = () => {
@@ -336,6 +386,69 @@ const CheckoutPage = () => {
                                         required
                                     />
                                 </div>
+
+                                {/* Promo Code Input */}
+                                {!isUSD && (
+                                    <div className="space-y-1">
+                                        <label htmlFor="promocode" className="text-[11px] font-bold text-gray-700 flex items-center gap-1">
+                                            <Tag className="h-3 w-3 text-[#3B6D11]" />
+                                            Promo Code
+                                        </label>
+                                        {!appliedPromo ? (
+                                            <div className="flex gap-2">
+                                                <input
+                                                    id="promocode"
+                                                    type="text"
+                                                    name="promocode"
+                                                    placeholder="Enter promo code"
+                                                    className="flex-1 px-3.5 py-2 h-10 border border-gray-300 rounded-lg bg-white text-gray-800 text-xs focus:outline-none focus:border-[#3B6D11] focus:ring-2 focus:ring-[#3B6D11]/15 transition-all duration-200 placeholder:text-gray-400 uppercase font-semibold tracking-wide"
+                                                    value={promocode}
+                                                    onChange={(e) => {
+                                                        setPromocode(e.target.value);
+                                                        if (promoError) setPromoError("");
+                                                    }}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === "Enter") {
+                                                            e.preventDefault();
+                                                            handleApplyPromo();
+                                                        }
+                                                    }}
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={handleApplyPromo}
+                                                    className="px-4 h-10 bg-[#3B6D11] hover:bg-[#2d540d] text-white text-xs font-bold rounded-lg transition-colors cursor-pointer shrink-0"
+                                                >
+                                                    Apply
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <div className="flex items-center justify-between bg-[#EAF3DE] border border-[#97c459] rounded-lg px-3 py-2">
+                                                <div className="flex items-center gap-2">
+                                                    <Tag className="w-3.5 h-3.5 text-[#27500a]" />
+                                                    <div>
+                                                        <span className="font-bold text-xs text-gray-900 tracking-wider block leading-tight">
+                                                            {appliedPromo}
+                                                        </span>
+                                                        <span className="text-[10px] text-[#27500a] font-semibold">
+                                                            ₹{promoPricing.discountAmount}/- OFF applied
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleRemovePromo}
+                                                    className="text-gray-600 hover:text-red-600 text-xs font-bold px-2 py-1 hover:bg-red-50 rounded transition-colors flex items-center gap-1 cursor-pointer"
+                                                >
+                                                    <X className="w-3.5 h-3.5" /> Remove
+                                                </button>
+                                            </div>
+                                        )}
+                                        {promoError && (
+                                            <p className="text-[10px] text-red-600 font-semibold pl-0.5">{promoError}</p>
+                                        )}
+                                    </div>
+                                )}
                             </div>
 
                             {/* Secure transaction notice */}
@@ -347,7 +460,7 @@ const CheckoutPage = () => {
                                     onClick={handleCheckout}
                                 >
                                     <Lock className="w-3.5 h-3.5" />
-                                    Pay {isUSD ? `$${plan.usdPrice}` : `₹${plan.inrPrice}`} & Secure Slot
+                                    Pay {isUSD ? `$${plan.usdPrice}` : `₹${finalInrPrice}`} & Secure Slot
                                 </motion.button>
 
                                 <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-gray-400 text-[9px] font-semibold">
@@ -372,9 +485,23 @@ const CheckoutPage = () => {
                                 </div>
                                 <div className="text-right">
                                     <span className="text-[10px] text-gray-400 block font-semibold">Total Due</span>
-                                    <span className="text-xl font-black text-gray-900 leading-none block mt-0.5">
-                                        {isUSD ? `$${plan.usdPrice}` : `₹${plan.inrPrice}`}
-                                    </span>
+                                    {!isUSD && promoPricing.isApplied ? (
+                                        <div className="flex flex-col items-end">
+                                            <span className="text-xs text-red-600 line-through font-semibold">
+                                                ₹{plan.inrPrice}
+                                            </span>
+                                            <span className="text-xl font-black text-[#27500a] leading-none block mt-0.5">
+                                                ₹{finalInrPrice}
+                                            </span>
+                                            <span className="text-[9px] font-bold text-[#27500a] bg-[#EAF3DE] px-1.5 py-0.5 rounded mt-1">
+                                                Saved ₹{promoPricing.discountAmount}/- ({appliedPromo})
+                                            </span>
+                                        </div>
+                                    ) : (
+                                        <span className="text-xl font-black text-gray-900 leading-none block mt-0.5">
+                                            {isUSD ? `$${plan.usdPrice}` : `₹${plan.inrPrice}`}
+                                        </span>
+                                    )}
                                     <span className="text-gray-400 text-[9px] font-bold">({plan.duration} {plan.durationType === "MONTH" ? "months" : "days"})</span>
                                 </div>
                             </div>
