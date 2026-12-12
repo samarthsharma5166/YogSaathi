@@ -40,5 +40,6 @@ export const YOGA_CARE_PROGRAMS = {
   "stress-sleep": "YogaCare – Stress & Sleep",
   "senior-citizens-wellness": "YogaCare – Senior Citizens’ Wellness",
   "posture-mobility": "YogaCare – Posture & Mobility",
-  "prenatal-yoga": "YogaCare – Prenatal Yoga (Yoga during pregnancy)"
+  "prenatal-yoga": "YogaCare – Prenatal Yoga (Yoga during pregnancy)",
+  "kids-yoga": "YogaCare – Kids Yoga (6-15 Years)"
 };
