@@ -111,7 +111,7 @@ const KidsPrograms = () => {
             transition={{ duration: 0.7, delay: 0.3 }}
             className="text-lg md:text-xl text-gray-600 max-w-xl mx-auto lg:mx-0 leading-relaxed font-medium"
           >
-            Our Kids Yoga <span className="font-bold text-emerald-600">offline</span> classes are specially designed to help children grow stronger, calmer, and more confident through fun and engaging yoga practices. Using playful movements, breathing exercises, and simple meditation, kids learn healthy habits while enjoying every session.
+            Our Kids Yoga <span className="font-bold text-emerald-600">offline/online</span> classes are specially designed to help children grow stronger, calmer, and more confident through fun and engaging yoga practices. Using playful movements, breathing exercises, and simple meditation, kids learn healthy habits while enjoying every session.
           </motion.p>
 
           <motion.p
