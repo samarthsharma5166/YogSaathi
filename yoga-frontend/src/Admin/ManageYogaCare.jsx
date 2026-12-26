@@ -190,7 +190,7 @@ export default function ManageYogaCare() {
                     </td>
                     <td className="py-4 px-4 font-semibold text-green-800">{reg.programName}</td>
                     <td className="py-4 px-4 capitalize">
-                      {reg.participantType === "individual" ? "1 Participant" : "2–5 Participants"}
+                      {reg.participantType === "individual" ? "One-to-One (Individual)" : "Small Groups"}
                     </td>
                     <td className="py-4 px-4 capitalize">{reg.region}</td>
                     <td className="py-4 px-4 uppercase text-[10px] bg-gray-50 border rounded-md inline-block px-2 py-0.5 mt-3 ml-4">

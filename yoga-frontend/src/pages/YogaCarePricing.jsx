@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -78,51 +78,59 @@ const PRICING_DATA = {
       ]
     },
     group_2_5: {
-      title: "2–5 Participants (Small Group)",
-      subtitle: "Interactive small batch for family, friends, or focused peers",
+      title: "Small Groups (Batches of 8–12)",
+      subtitle: "Live Yoga | Small Batches of 8–12 | Expert Guidance",
       plans: [
         {
           duration: "1 Month",
           months: 1,
-          basePrice: 6000,
-          fullPayment: 3000,
-          discount: "50% Off",
-          monthlyOptionTotal: 3000,
+          basePrice: null,
+          fullPayment: 1500,
+          discount: null,
+          monthlyOptionTotal: 1500,
           installments: [
-            { month: "Month 1", amount: 3000 }
+            { month: "Month 1", amount: 1500 }
           ],
           classesCount: 12,
+          inclusionsText: "12 Yoga Classes",
           popular: false
         },
         {
           duration: "3 Months",
           months: 3,
-          basePrice: 18000,
-          fullPayment: 8000,
-          discount: "58% Off",
-          monthlyOptionTotal: 9000,
+          basePrice: 4500,
+          fullPayment: 4200,
+          discount: "Save ₹300 • Recommended ★",
+          monthlyOptionTotal: 4500,
           installments: [
-            { month: "Month 1", amount: 4500 },
-            { month: "Month 2", amount: 4500 }
+            { month: "Month 1", amount: 1500 },
+            { month: "Month 2", amount: 1500 },
+            { month: "Month 3", amount: 1500 }
           ],
           classesCount: 36,
+          inclusionsText: "36 Yoga Classes, 1 Dietician Session, 1 Special Yoga Demo",
+          extraInclusions: ["1 Dietician Session", "1 Special Yoga Demo"],
           popular: true
         },
         {
           duration: "6 Months",
           months: 6,
-          basePrice: 36000,
-          fullPayment: 15000,
-          discount: "65% Off",
-          monthlyOptionTotal: 18000,
+          basePrice: 9000,
+          fullPayment: 8000,
+          discount: "Save ₹1,000 • Recommended ★",
+          monthlyOptionTotal: 9000,
           installments: [
-            { month: "Month 1", amount: 4500 },
-            { month: "Month 2", amount: 4500 },
-            { month: "Month 3", amount: 4500 },
-            { month: "Month 4", amount: 4500 }
+            { month: "Month 1", amount: 1500 },
+            { month: "Month 2", amount: 1500 },
+            { month: "Month 3", amount: 1500 },
+            { month: "Month 4", amount: 1500 },
+            { month: "Month 5", amount: 1500 },
+            { month: "Month 6", amount: 1500 }
           ],
           classesCount: 72,
-          popular: false
+          inclusionsText: "72 Yoga Classes, 2 Dietician Sessions, 2 Special Yoga Demos",
+          extraInclusions: ["2 Dietician Sessions", "2 Special Yoga Demos"],
+          popular: true
         }
       ]
     }
@@ -185,51 +193,59 @@ const PRICING_DATA = {
       ]
     },
     group_2_5: {
-      title: "2–5 Participants (Small Group)",
-      subtitle: "Interactive small batch for family, friends, or focused peers",
+      title: "Small Groups (Batches of 8–12)",
+      subtitle: "Live Yoga | Small Batches of 8–12 | Expert Guidance",
       plans: [
         {
           duration: "1 Month",
           months: 1,
           basePrice: null,
-          fullPayment: 150,
+          fullPayment: 60,
           discount: null,
-          monthlyOptionTotal: 150,
+          monthlyOptionTotal: 60,
           installments: [
-            { month: "Month 1", amount: 150 }
+            { month: "Month 1", amount: 60 }
           ],
           classesCount: 12,
+          inclusionsText: "12 Yoga Classes",
           popular: false
         },
         {
           duration: "3 Months",
           months: 3,
-          basePrice: null,
-          fullPayment: 400,
-          discount: "Save $30 vs Monthly",
-          monthlyOptionTotal: 430,
+          basePrice: 180,
+          fullPayment: 160,
+          discount: "Save $20 • Recommended ★",
+          monthlyOptionTotal: 180,
           installments: [
-            { month: "Month 1", amount: 215 },
-            { month: "Month 2", amount: 215 }
+            { month: "Month 1", amount: 60 },
+            { month: "Month 2", amount: 60 },
+            { month: "Month 3", amount: 60 }
           ],
           classesCount: 36,
+          inclusionsText: "36 Yoga Classes, 1 Dietician Session, 1 Special Yoga Demo",
+          extraInclusions: ["1 Dietician Session", "1 Special Yoga Demo"],
           popular: true
         },
         {
           duration: "6 Months",
           months: 6,
-          basePrice: null,
-          fullPayment: 700,
-          discount: "Save $100 vs Monthly",
-          monthlyOptionTotal: 800,
+          basePrice: 360,
+          fullPayment: 300,
+          discount: "Save $60 • Recommended ★",
+          monthlyOptionTotal: 360,
           installments: [
-            { month: "Month 1", amount: 200 },
-            { month: "Month 2", amount: 200 },
-            { month: "Month 3", amount: 200 },
-            { month: "Month 4", amount: 200 }
+            { month: "Month 1", amount: 60 },
+            { month: "Month 2", amount: 60 },
+            { month: "Month 3", amount: 60 },
+            { month: "Month 4", amount: 60 },
+            { month: "Month 5", amount: 60 },
+            { month: "Month 6", amount: 60 }
           ],
           classesCount: 72,
-          popular: false
+          inclusionsText: "72 Yoga Classes, 2 Dietician Sessions, 2 Special Yoga Demos",
+          extraInclusions: ["2 Dietician Sessions", "2 Special Yoga Demos"],
+          popular: true
         }
       ]
     }
@@ -238,20 +254,32 @@ const PRICING_DATA = {
 
 const YogaCarePricing = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [region, setRegion] = useState("india"); // "india" | "international"
-  const [participantType, setParticipantType] = useState("individual"); // "individual" | "group_2_5"
+  const [participantType, setParticipantType] = useState(
+    searchParams.get("type") === "group_2_5" ? "group_2_5" : "individual"
+  );
+
+  useEffect(() => {
+    const qType = searchParams.get("type");
+    if (qType === "group_2_5" || qType === "individual") {
+      setParticipantType(qType);
+    }
+  }, [searchParams]);
 
   const currentRegionData = PRICING_DATA[region];
   const currentGroupData = currentRegionData[participantType];
   const symbol = currentRegionData.currencySymbol;
+  const registrationRoute =
+    participantType === "group_2_5" ? "/yogacare/small-groups" : "/yogacare/one-to-one";
 
   const handleRegisterClick = () => {
-    navigate("/yogacare");
+    navigate(registrationRoute);
   };
 
   const whatsappInquiryUrl = `https://wa.me/919971714091?text=${encodeURIComponent(
     `Hi YogSaathi! I am inquiring about YogaCare (${region === "india" ? "India" : "International"}, ${
-      participantType === "individual" ? "1 Participant" : "2-5 Participants"
+      participantType === "individual" ? "One-to-One (Individual)" : "Small Groups (Batches of 8-12)"
     }) monthly installment payment plans.`
   )}`;
 
@@ -262,7 +290,7 @@ const YogaCarePricing = () => {
         {/* Navigation & Back Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <button
-            onClick={() => navigate("/yogacare")}
+            onClick={() => navigate(registrationRoute)}
             className="inline-flex items-center gap-2 text-xs md:text-sm font-bold text-gray-600 hover:text-[#3B6D11] bg-white/80 hover:bg-white border border-gray-200 px-4 py-2 rounded-xl transition shadow-xs cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 text-[#3B6D11]" /> Back to YogaCare Registration
@@ -350,7 +378,7 @@ const YogaCarePricing = () => {
                       : "text-gray-600 hover:text-gray-900"
                   }`}
                 >
-                  <Users className="w-3.5 h-3.5" /> 2–5 Participants (Group)
+                  <Users className="w-3.5 h-3.5" /> Small Groups (Batches of 8–12)
                 </button>
               </div>
             </div>
@@ -358,7 +386,8 @@ const YogaCarePricing = () => {
           </div>
         </div>
 
-        {/* Trial Class Banner */}
+        {/* Trial Class Banner (Individual only) */}
+        {participantType === "individual" && (
         <div className="bg-gradient-to-r from-[#27500a] to-[#3B6D11] text-white rounded-3xl p-6 md:p-8 shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="space-y-2 max-w-xl text-center md:text-left">
             <div className="inline-flex items-center gap-1.5 bg-white/20 text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
@@ -385,6 +414,7 @@ const YogaCarePricing = () => {
             </button>
           </div>
         </div>
+        )}
 
         {/* Pricing Cards Comparison Grid */}
         <div className="space-y-6">
@@ -422,7 +452,7 @@ const YogaCarePricing = () => {
                     <div className="border-b border-gray-100 pb-4 text-center">
                       <h3 className="text-xl font-black text-gray-900">{plan.duration}</h3>
                       <p className="text-xs text-gray-500 mt-0.5">
-                        {plan.classesCount} live classes 45 min duration
+                        {plan.classesCount} live classes - 45 min duration
                       </p>
                     </div>
 
@@ -451,7 +481,7 @@ const YogaCarePricing = () => {
                       </div>
 
                       <p className="text-[11px] text-gray-500 font-medium">
-                        Full payment for {plan.duration} ({plan.classesCount} live classes)
+                        Full payment for {plan.duration} - {plan.classesCount} live classes
                       </p>
                     </div>
 
@@ -461,28 +491,20 @@ const YogaCarePricing = () => {
                         <Check className="w-3.5 h-3.5 text-[#3B6D11] shrink-0" />
                         <span className="font-semibold text-gray-800">{plan.classesCount} live classes 45 min duration</span>
                       </div>
+                      {plan.extraInclusions && plan.extraInclusions.map((inc, incIdx) => (
+                        <div key={incIdx} className="flex items-center gap-2">
+                          <Check className="w-3.5 h-3.5 text-[#3B6D11] shrink-0" />
+                          <span className="font-semibold text-[#27500a]">{inc}</span>
+                        </div>
+                      ))}
+                      <div className="flex items-center gap-2">
+                        <Check className="w-3.5 h-3.5 text-[#3B6D11] shrink-0" />
+                        <span>Live classes on Zoom & direct teacher interaction</span>
+                      </div>
                       <div className="flex items-center gap-2">
                         <Check className="w-3.5 h-3.5 text-[#3B6D11] shrink-0" />
                         <span>Certified & experienced Yoga expert</span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Check className="w-3.5 h-3.5 text-[#3B6D11] shrink-0" />
-                        <span>Customized postures & health adjustments</span>
-                      </div>
-                    </div>
-
-                    {/* For installment payment contact us */}
-                    <div className="pt-3 border-t border-gray-100 text-center">
-                      <p className="text-xs text-gray-600">
-                        For installment payment{" "}
-                        <button
-                          type="button"
-                          onClick={() => navigate("/contact")}
-                          className="font-bold text-[#3B6D11] hover:text-[#27500a] underline underline-offset-2 cursor-pointer transition"
-                        >
-                          contact us
-                        </button>
-                      </p>
                     </div>
                   </div>
 
@@ -506,101 +528,7 @@ const YogaCarePricing = () => {
         </div>
 
         {/* Detailed Comprehensive Comparison Table */}
-        <div className="bg-white rounded-3xl p-6 md:p-8 border border-gray-100 shadow-xl space-y-6 overflow-hidden">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-4">
-            <div>
-              <h3 className="text-xl font-black text-gray-900">
-                Detailed Monthly Fee Structure Matrix
-              </h3>
-              <p className="text-xs text-gray-500">
-                Summary of monthly installment schedules and total costs for {currentGroupData.title}
-              </p>
-            </div>
-            <div className="text-xs font-bold text-[#3B6D11] bg-[#EAF3DE] px-3 py-1 rounded-full self-start sm:self-auto">
-              12 Classes / Month
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="bg-[#FAFDF6] border-b border-gray-200 text-gray-700">
-                  <th className="py-3.5 px-4 font-bold">Plan Duration</th>
-                  <th className="py-3.5 px-4 font-bold">Classes Count</th>
-                  <th className="py-3.5 px-4 font-bold text-[#27500a]">One-Time Payment</th>
-                  <th className="py-3.5 px-4 font-bold">Installment Schedule</th>
-                  <th className="py-3.5 px-4 font-bold text-[#27500a]">Total on Installment</th>
-                  <th className="py-3.5 px-4 font-bold text-center">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {/* Trial Row */}
-                <tr className="hover:bg-gray-50/60 transition">
-                  <td className="py-3.5 px-4 font-bold text-gray-900 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-500"></span> Trial Class
-                  </td>
-                  <td className="py-3.5 px-4 text-gray-600">1 Class (Live Zoom)</td>
-                  <td className="py-3.5 px-4 font-black text-[#27500a] text-sm">
-                    {symbol}{currentRegionData.trial.amount}
-                  </td>
-                  <td className="py-3.5 px-4 text-gray-500">Single payment of {symbol}{currentRegionData.trial.amount}</td>
-                  <td className="py-3.5 px-4 font-black text-gray-700 text-sm">
-                    {symbol}{currentRegionData.trial.amount}
-                  </td>
-                  <td className="py-3.5 px-4 text-center">
-                    <button
-                      onClick={handleRegisterClick}
-                      className="bg-gray-100 hover:bg-[#3B6D11] hover:text-white text-gray-700 font-bold px-3 py-1.5 rounded-lg transition text-[11px] cursor-pointer"
-                    >
-                      Book Trial
-                    </button>
-                  </td>
-                </tr>
-
-                {/* Duration Rows */}
-                {currentGroupData.plans.map((p, i) => (
-                  <tr key={i} className="hover:bg-gray-50/60 transition">
-                    <td className="py-3.5 px-4 font-bold text-gray-900 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-[#3B6D11]"></span> {p.duration}
-                    </td>
-                    <td className="py-3.5 px-4 text-gray-700 font-medium">{p.classesCount} live classes 45 min duration</td>
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="font-black text-[#27500a] text-sm">{symbol}{p.fullPayment.toLocaleString()}</span>
-                        {p.basePrice && (
-                          <span className="text-gray-400 line-through text-[11px]">
-                            {symbol}{p.basePrice.toLocaleString()}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-gray-600">
-                      <div className="space-y-1">
-                        {p.installments.map((inst, idx) => (
-                          <div key={idx} className="text-[11px] flex items-center gap-1.5">
-                            <span className="text-gray-500 font-medium">{inst.month}:</span>
-                            <strong className="text-gray-900 font-bold">{symbol}{inst.amount.toLocaleString()}</strong>
-                          </div>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 font-black text-[#27500a] text-sm">
-                      {symbol}{p.monthlyOptionTotal.toLocaleString()}
-                    </td>
-                    <td className="py-3.5 px-4 text-center">
-                      <button
-                        onClick={() => navigate("/contact")}
-                        className="bg-[#3B6D11] hover:bg-[#2d540d] text-white font-bold px-3.5 py-1.5 rounded-lg transition text-[11px] cursor-pointer"
-                      >
-                        Contact Us
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        
 
         {/* Important Notes & Assistance */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

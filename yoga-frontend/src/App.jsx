@@ -33,6 +33,8 @@ import OverseasPrograms from './pages/OverseasPrograms.jsx'
 import DieticianSession from "./pages/DieticianSession.jsx";
 import YogaSession from "./pages/YogaSession.jsx";
 import YogaCare from "./pages/YogaCare.jsx";
+import YogaCareIndividual from "./pages/YogaCareIndividual.jsx";
+import YogaCareSmallGroups from "./pages/YogaCareSmallGroups.jsx";
 import YogaCarePricing from "./pages/YogaCarePricing.jsx";
 import Ashtanga from "./pages/Ashtanga.jsx";
 import CertificatePage from "./pages/CertificatePage.jsx";
@@ -112,7 +114,10 @@ function AppContent() {
           <Route path="/about" element={<About />} />
           {/* <Route path="/session" element={<DieticianSession />} /> */}
           {/* <Route path="/yoga-session" element={<YogaSession />} /> */}
-          <Route path="/yogacare" element={<YogaCare />} />
+          <Route path="/yogacare" element={<YogaCareIndividual />} />
+          <Route path="/yogacare/one-to-one" element={<YogaCareIndividual />} />
+          <Route path="/yogacare/individual" element={<YogaCareIndividual />} />
+          <Route path="/yogacare/small-groups" element={<YogaCareSmallGroups />} />
           <Route path="/yogacare/pricing" element={<YogaCarePricing />} />
           <Route path="/yogacare-pricing" element={<YogaCarePricing />} />
           <Route path="/ashtanga" element={<Ashtanga />} />

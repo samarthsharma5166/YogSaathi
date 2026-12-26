@@ -26,7 +26,8 @@ import { YOGA_CARE_PLANS, YOGA_CARE_PROGRAMS } from "../config/yogaCarePlans.js"
 import { createYogaCareRegistration, verifyYogaCarePayment } from "../services/api.js";
 import SEO from "../components/SEO";
 
-const YogaCare = () => {
+const YogaCare = ({ participantMode = "individual" }) => {
+  const isSmallGroup = participantMode === "group_2_5";
   const navigate = useNavigate();
 
   // Wizard Steps:
@@ -43,7 +44,7 @@ const YogaCare = () => {
     email: "",
     phone: "",
     region: "india", // default based on initial selection or auto-detect if desired
-    participantType: "individual" // individual or group_2_5
+    participantType: participantMode // fixed per page ("individual" or "group_2_5")
   });
   const [selectedPlanId, setSelectedPlanId] = useState(null);
 
@@ -51,6 +52,15 @@ const YogaCare = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState(""); // "creating_order", "awaiting_payment", "verifying", "success", "failed"
   const [paymentDetails, setPaymentDetails] = useState(null);
+
+  // Sync mode when switching between One-to-One and Small Groups routes
+  useEffect(() => {
+    setFormData((prev) => ({ ...prev, participantType: participantMode }));
+    setStep(0);
+    setSelectedPlanId(null);
+    setPaymentStatus("");
+    setIsSubmitting(false);
+  }, [participantMode]);
 
   // Reset page position on step change
   useEffect(() => {
@@ -129,7 +139,7 @@ const YogaCare = () => {
     try {
       const payload = {
         programId: selectedProgram.id,
-        participantType: formData.participantType,
+        participantType: participantMode,
         region: formData.region,
         planId: selectedPlanId,
         name: formData.name,
@@ -172,15 +182,18 @@ const YogaCare = () => {
             if (verifyRes.data && verifyRes.data.success) {
               setPaymentDetails(verifyRes.data.registration);
               setPaymentStatus("success");
+              setIsSubmitting(false);
               setStep(3);
               toast.success("Payment successful!");
             } else {
               setPaymentStatus("failed");
+              setIsSubmitting(false);
               toast.error("Payment verification failed.");
             }
           } catch (err) {
             console.error(err);
             setPaymentStatus("failed");
+            setIsSubmitting(false);
             toast.error("Error verifying payment.");
           }
         },
@@ -207,10 +220,18 @@ const YogaCare = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#FAF8F5] via-[#F4F9EE] to-[#EAF3DE] text-[#1C2623] py-12 px-4 md:px-8 font-sans">
       <SEO
-        title="YogaCare - Personalized Yoga Therapy & Healing | YogSaathi"
-        description="Personalized 1-on-1 and small batch online yoga therapy for back pain, diabetes, hypertension, arthritis, and lifestyle health conditions."
-        canonical="/yogacare"
-        keywords="yoga therapy, personalized yoga, online yoga care, yoga for back pain, therapeutic yoga classes, YogSaathi yoga care"
+        title={
+          isSmallGroup
+            ? "YogaCare Small Groups (Batches of 8–12) | YogSaathi"
+            : "YogaCare One-to-One (Individual) Yoga Therapy | YogSaathi"
+        }
+        description={
+          isSmallGroup
+            ? "Live interactive small group YogaCare batches (8–12 participants) with expert yoga guidance, dietician sessions, and special yoga demos."
+            : "Personalized 1-on-1 online yoga therapy for back pain, diabetes, hypertension, weight management, and lifestyle health conditions."
+        }
+        canonical={isSmallGroup ? "/yogacare/small-groups" : "/yogacare/one-to-one"}
+        keywords="yoga therapy, personalized yoga, online yoga care, small group yoga, one to one yoga, YogSaathi yoga care"
       />
       <div className="max-w-6xl mx-auto">
 
@@ -245,21 +266,23 @@ const YogaCare = () => {
               {/* Hero Banner */}
               <div className="text-center space-y-4">
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                  <span className="bg-[#EAF3DE] text-[#3B6D11] text-xs font-bold uppercase tracking-wider px-3.5 py-1 rounded-full">
-                    YogSaathi YogaCare
-                  </span>
+                 
                   <button
-                    onClick={() => navigate("/yogacare/pricing")}
+                    onClick={() => navigate(`/yogacare/pricing?type=${participantMode}`)}
                     className="inline-flex items-center gap-1.5 bg-white hover:bg-[#FAFDF6] text-[#3B6D11] text-xs font-bold px-3 py-1 rounded-full border border-[#a3c97a] transition shadow-xs cursor-pointer"
                   >
                     <span>💳</span> Full Pricing & Installment Guide <ExternalLink className="w-3 h-3" />
                   </button>
                 </div>
-                <h1 className="text-4xl md:text-5xl font-black text-[#27500a] leading-tight">
-                  YOGSAATHI YOGACARE PROGRAM
+                <h1 className="text-3xl md:text-5xl font-black text-[#27500a] leading-tight">
+                  {isSmallGroup
+                    ? "YOGACARE PROGRAM SMALL GROUPS"
+                    : "YOGACARE ONE-TO-ONE (INDIVIDUAL)"}
                 </h1>
                 <p className="text-gray-600 italic max-w-2xl mx-auto text-sm md:text-base">
-                  💚 Your Personal Yoga Partner for Health & Wellness
+                  {isSmallGroup
+                    ? "💚 Live Yoga | Small Batches of 8–12 | Expert Guidance"
+                    : "💚 Your Personal 1-on-1 Yoga Partner for Health & Wellness"}
                 </p>
               </div>
 
@@ -275,15 +298,21 @@ const YogaCare = () => {
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl py-2 px-3.5 border border-gray-100 shadow-sm flex gap-3 items-center">
-                  <div className="w-8 h-8 bg-[#EAF3DE] text-[#3B6D11] rounded-full flex items-center justify-center shrink-0 text-sm">
-                    👤
+                  <div className="bg-white rounded-xl py-2 px-3.5 border border-gray-100 shadow-sm flex gap-3 items-center">
+                    <div className="w-8 h-8 bg-[#EAF3DE] text-[#3B6D11] rounded-full flex items-center justify-center shrink-0 text-sm">
+                      {isSmallGroup ? "👥" : "👤"}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-sm text-gray-900 leading-tight">
+                        {isSmallGroup ? "Small Batches of 8–12" : "Dedicated 1-on-1 Sessions"}
+                      </h3>
+                      <p className="mt-[-13px] text-gray-500 text-xs leading-tight ">
+                        {isSmallGroup
+                          ? "Interactive small group live classes with direct teacher attention."
+                          : "Exclusive one-to-one live sessions tailored only to you."}
+                      </p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <h3 className="font-bold text-sm text-gray-900 leading-tight">One-to-One / Small Batches</h3>
-                    <p className="mt-[-13px] text-gray-500 text-xs leading-tight ">Individual classes or very small interactive groups.</p>
-                  </div>
-                </div>
 
                 <div className="bg-white rounded-xl py-2 px-3.5 border border-gray-100 shadow-sm flex gap-3 items-center">
                   <div className="w-8 h-8 bg-[#EAF3DE] text-[#3B6D11] rounded-full flex items-center justify-center shrink-0 text-sm">
@@ -321,7 +350,7 @@ const YogaCare = () => {
                   </div>
                   <div className="min-w-0">
                     <h3 className="font-bold text-sm text-gray-900 leading-tight">Live Online Sessions</h3>
-                    <p className="text-gray-500 text-xs leading-tight mt-[-13px]">Highly interactive and convenient video classes.</p>
+                    <p className="text-gray-500 text-xs leading-tight mt-[-13px]">Highly interactive and convenient zoom classes.</p>
                   </div>
                 </div>
               </div>
@@ -333,23 +362,35 @@ const YogaCare = () => {
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
                   <div className="py-2 px-3.5 bg-white/60 border border-gray-100 rounded-xl space-y-0.5">
-                    <span className="text-gray-400 text-2xs block">Duration</span>
+                    <span className="text-gray-500 text-2xs block">Duration</span>
                     <strong className="text-xs sm:text-sm font-bold text-gray-800 leading-snug block">45-minute live sessions</strong>
                   </div>
                   <div className="py-2 px-3.5 bg-white/60 border border-gray-100 rounded-xl space-y-0.5">
-                    <span className="text-gray-400 text-2xs block">Frequency</span>
+                    <span className="text-gray-500 text-2xs block">Frequency</span>
                     <strong className="text-xs sm:text-sm font-bold text-gray-800 leading-snug block">3 sessions per week</strong>
                   </div>
                   <div className="py-2 px-3.5 bg-white/60 border border-gray-100 rounded-xl space-y-0.5">
-                    <span className="text-gray-400 text-2xs block">Format</span>
-                    <strong className="text-xs sm:text-sm font-bold text-gray-800 leading-snug block">One-to-one / small groups</strong>
+                    <span className="text-gray-500 text-2xs block">Format</span>
+                    <strong className="text-xs sm:text-sm font-bold text-gray-800 leading-snug block">
+                      {isSmallGroup ? "Small Batches of 8–12" : "One-to-One (1 Participant)"}
+                    </strong>
                   </div>
                   <div className="py-2 px-3.5 bg-white/60 border border-gray-100 rounded-xl space-y-0.5">
-                    <span className="text-gray-400 text-2xs block">Bonus</span>
-                    <strong className="text-xs sm:text-sm font-bold text-gray-800 leading-snug block">Complimentary wellness benefits</strong>
+                    <span className="text-gray-500 text-2xs block">
+                      {isSmallGroup ? "Dietician & Demos" : "Bonus"}
+                    </span>
+                    <strong className="text-xs sm:text-sm font-bold text-gray-800 leading-snug block">
+                      {isSmallGroup
+                        ? <p className="flex flex-col items-center gap-2">
+                          Dietician Sessions & Special Demos
+                          <span className="text-2xs font-medium text-gray-400">(applicable on 3 Months / 6 Months plans)</span>
+                        </p>
+                        : "Complimentary wellness benefits"}
+                    </strong>
                   </div>
                 </div>
-                <p className="text-[#3B6D11] italic text-xs font-semibold pt-2">
+                
+                <p className="text-[#3B6D11] text-center italic text-xs font-semibold pt-2">
                   ✨ Personalised Yoga. Individual Attention. Your Wellness Journey.
                 </p>
               </div>
@@ -358,7 +399,7 @@ const YogaCare = () => {
               <div className="space-y-6">
                 <div className="text-center">
                   <h2 className="text-xl md:text-2xl font-bold text-gray-900">
-                    🧘‍♀️ Please choose the YogaCare programme that best matches your requirement:
+                    🧘‍♀️ Please select the YogaCare Programe that suits your requirement:
                   </h2>
                   <p className="text-xs text-gray-500 mt-1">Select one focus area to proceed with registration.</p>
                 </div>
@@ -402,7 +443,7 @@ const YogaCare = () => {
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate("/yogacare/pricing")}
+                    onClick={() => navigate(`/yogacare/pricing?type=${participantMode}`)}
                     className="inline-flex items-center gap-1.5 bg-white hover:bg-gray-50 text-[#3B6D11] border border-[#a3c97a] font-bold py-3 px-6 rounded-full shadow-xs transition cursor-pointer text-sm"
                   >
                     View Complete Pricing & Installment Guide <ExternalLink className="w-3.5 h-3.5" />
@@ -477,33 +518,15 @@ const YogaCare = () => {
                 </div>
 
 
-                {/* Group size Select */}
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-                    <Users className="w-3.5 h-3.5 text-[#3B6D11]" /> Participant / Batch size *
-                  </label>
-                  <div className="grid grid-cols-2 gap-3 mt-1">
-                    <button
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, participantType: "individual" }))}
-                      className={`py-2.5 px-4 border text-xs font-bold rounded-lg transition ${formData.participantType === "individual"
-                        ? "border-[#3B6D11] bg-[#FAFDF6] text-[#3B6D11]"
-                        : "border-gray-200 bg-white text-gray-500"
-                        }`}
-                    >
-                      1 Participant (Individual)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, participantType: "group_2_5" }))}
-                      className={`py-2.5 px-4 border text-xs font-bold rounded-lg transition ${formData.participantType === "group_2_5"
-                        ? "border-[#3B6D11] bg-[#FAFDF6] text-[#3B6D11]"
-                        : "border-gray-200 bg-white text-gray-500"
-                        }`}
-                    >
-                      2–5 Participants (Small Group)
-                    </button>
+                {/* Selected Program & Batch Summary */}
+                <div className="bg-[#FAFDF6] border border-[#a3c97a]/40 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <span className="text-gray-500 font-medium">Programme: </span>
+                    <strong className="text-[#27500a]">{selectedProgram?.name}</strong>
                   </div>
+                  <span className="bg-[#EAF3DE] text-[#3B6D11] font-bold px-2.5 py-0.5 rounded-full">
+                    {isSmallGroup ? "Small Groups (Batches of 8–12)" : "One-to-One (Individual)"}
+                  </span>
                 </div>
               </div>
 
@@ -556,36 +579,40 @@ const YogaCare = () => {
                         <div
                           key={plan.id}
                           onClick={() => setSelectedPlanId(plan.id)}
-                          className={`cursor-pointer bg-white border-2 rounded-2xl p-5 transition-all shadow-sm hover:scale-101 hover:shadow-md flex flex-col justify-between h-38 ${isSelected ? "border-[#3B6D11] bg-[#FAFDF6] ring-2 ring-[#3B6D11]/10" : "border-gray-100"
+                          className={`cursor-pointer bg-white border-2 rounded-2xl p-5 transition-all shadow-sm hover:scale-101 hover:shadow-md flex flex-col justify-between min-h-[155px] ${isSelected ? "border-[#3B6D11] bg-[#FAFDF6] ring-2 ring-[#3B6D11]/10" : "border-gray-100"
                             }`}
                         >
-                          <div className="flex justify-between items-start">
+                          <div className="flex justify-between items-start gap-2">
                             <div>
                               <h4 className="font-bold text-sm text-gray-900">{plan.label}</h4>
-                              <p className="text-[10px] text-gray-400 mt-0.5">12 classes / month</p>
+                              <p className="text-[11px] text-gray-500 mt-0.5 leading-snug">
+                                {plan.inclusionsText || "12 classes / month"}
+                              </p>
                             </div>
                             {plan.discount && (
-                              <span className="bg-[#EAF3DE] text-[#3B6D11] text-[9px] font-bold px-2 py-0.5 rounded-full">
+                              <span className="bg-[#d97757] text-white text-[9px] font-bold px-2.5 py-0.5 rounded-full shrink-0">
                                 {plan.discount}
                               </span>
                             )}
                           </div>
 
-                          <div className="my-2">
-                            {formattedOriginal && (
+                          <div className="my-2.5">
+                            {formattedOriginal && !plan.savingsText && (
                               <span className="text-[10px] text-gray-400 line-through mr-1.5 block">
                                 Regular Price: {formattedOriginal}
                               </span>
                             )}
-                            <div className="flex items-baseline gap-0.5">
-                              <span className="text-2xl font-black text-gray-900">{formattedPrice}</span>
-                              <span className="text-gray-400 text-[10px] font-semibold">
-                                {/* {plan.duration === 0 ? "one-time" : `/${plan.duration === 1 ? 'mo' : `${plan.duration} mos`}`} */}
-                              </span>
+                            <div className="flex items-baseline gap-2 flex-wrap">
+                              <span className="text-2xl font-black text-[#c2410c]">{formattedPrice}</span>
+                              {plan.savingsText && (
+                                <span className="text-xs font-bold text-[#c2410c]">
+                                  ({plan.savingsText})
+                                </span>
+                              )}
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1.5 text-xs font-semibold self-end mt-2">
+                          <div className="flex items-center gap-1.5 text-xs font-semibold self-end mt-1">
                             <div
                               className={`w-4 h-4 rounded-full border flex items-center justify-center ${isSelected ? "bg-[#3B6D11] border-[#3B6D11]" : "border-gray-300"
                                 }`}
@@ -601,6 +628,19 @@ const YogaCare = () => {
                     })}
                   </div>
 
+                  {isSmallGroup && (
+                    <div className="bg-[#EAF3DE]/70 border border-[#a3c97a]/50 rounded-2xl p-4 space-y-2">
+                      <h4 className="font-extrabold text-xs uppercase tracking-wider text-gray-900">
+                        EVERY PLAN INCLUDES
+                      </h4>
+                      <ul className="space-y-1.5 text-xs text-gray-800 font-medium">
+                        <li>• Yoga focused on {selectedProgram?.name?.replace(/^YogaCare\s*[–-]\s*/i, "") || "your wellness goal"}</li>
+                        <li>• Live classes on Zoom</li>
+                        <li>• Direct interaction with the Yoga Teacher</li>
+                      </ul>
+                    </div>
+                  )}
+
                   {/* Monthly Installment Callout Box */}
                   <div className="bg-[#FAFDF6] border border-[#a3c97a]/50 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
                     <div className="space-y-0.5">
@@ -613,16 +653,18 @@ const YogaCare = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => navigate("/yogacare/pricing")}
+                      onClick={() => navigate(`/yogacare/pricing?type=${participantMode}`)}
                       className="shrink-0 text-xs font-bold text-[#3B6D11] hover:text-[#27500a] bg-white border border-[#a3c97a] hover:bg-[#EAF3DE] px-3.5 py-1.5 rounded-lg transition shadow-xs cursor-pointer flex items-center gap-1"
                     >
                       View Complete Pricing Guide <ExternalLink className="w-3 h-3" />
                     </button>
                   </div>
 
-                  <p className="text-[13px] text-gray-500 italic">
-                    ℹ️ You may take a Trial Class and attend it thru zoom link with teacher before actually taking the Plan.
-                  </p>
+                  {!isSmallGroup && (
+                    <p className="text-[13px] text-gray-500 italic">
+                      ℹ️ You may take a Trial Class and attend it thru zoom link with teacher before actually taking the Plan.
+                    </p>
+                  )}
                 </div>
 
                 {/* Checkout Summary Box */}
@@ -637,9 +679,9 @@ const YogaCare = () => {
                         <strong className="text-gray-800 text-right">{selectedProgram.name}</strong>
                       </div>
                       <div className="flex justify-between py-1.5 border-b border-gray-100">
-                        <span className="text-gray-400">Participant:</span>
-                        <strong className="text-gray-800 capitalize">
-                          {formData.participantType === "individual" ? "1 Participant (Individual)" : "2–5 Participants (Group)"}
+                        <span className="text-gray-400">Batch Format:</span>
+                        <strong className="text-gray-800">
+                          {isSmallGroup ? "Small Groups (Batches of 8–12)" : "One-to-One (Individual)"}
                         </strong>
                       </div>
                       <div className="flex justify-between py-1.5 border-b border-gray-100">

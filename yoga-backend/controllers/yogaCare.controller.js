@@ -43,23 +43,6 @@ export const createYogaCareRegistration = async (req, res) => {
 
     const { amount, currency, duration } = selectedPlan;
 
-    // Check if user has any active YogaCare plan
-    const activePlan = await prisma.yogaCareRegistration.findFirst({
-      where: {
-        phone: phone,
-        status: "PAID",
-        expiresAt: {
-          gt: new Date()
-        }
-      }
-    });
-
-    if (activePlan) {
-      return res.status(400).json({ 
-        error: `You already have an active subscription for '${activePlan.programName}' valid until ${new Date(activePlan.expiresAt).toLocaleDateString()}.` 
-      });
-    }
-
     // Create a Razorpay order
     // Note: Razorpay accepts amount in paise/cents
     const razorpayOrder = await razorpay.orders.create({
@@ -133,15 +116,31 @@ export const fulfillYogaCarePayment = async (razorpay_order_id, razorpay_payment
     expiresAt.setMonth(expiresAt.getMonth() + registration.duration);
   }
 
-  // Update status to PAID
-  const updatedRegistration = await prisma.yogaCareRegistration.update({
-    where: { id: registration.id },
+  // Atomic conditional update to guarantee single fulfillment if /verify and webhook race
+  const claimed = await prisma.yogaCareRegistration.updateMany({
+    where: {
+      id: registration.id,
+      status: { not: "PAID" },
+    },
     data: {
       paymentId: razorpay_payment_id,
       signature: razorpay_signature,
       status: "PAID",
-      expiresAt: expiresAt
+      expiresAt: expiresAt,
     },
+  });
+
+  if (claimed.count === 0) {
+    console.log(`YogaCare payment for order ${razorpay_order_id} was already fulfilled concurrently.`);
+    const latestReg = await prisma.yogaCareRegistration.findUnique({ where: { id: registration.id } });
+    return {
+      registration: latestReg,
+      alreadyCompleted: true,
+    };
+  }
+
+  const updatedRegistration = await prisma.yogaCareRegistration.findUnique({
+    where: { id: registration.id },
   });
 
   // Calculate Invoice Number
@@ -209,14 +208,19 @@ export const verifyYogaCarePayment = async (req, res) => {
       });
     }
 
-    // Verify signature
+    // Verify signature using constant-time comparison
     const body = razorpay_order_id + "|" + razorpay_payment_id;
     const expectedSignature = crypto
       .createHmac("sha256", process.env.KEY_SECRET)
       .update(body.toString())
       .digest("hex");
 
-    const isAuthentic = expectedSignature === razorpay_signature;
+    const sigBuffer = Buffer.from(String(razorpay_signature), "utf8");
+    const expectedBuffer = Buffer.from(expectedSignature, "utf8");
+    const isAuthentic =
+      sigBuffer.length === expectedBuffer.length &&
+      crypto.timingSafeEqual(sigBuffer, expectedBuffer);
+
     if (!isAuthentic) {
       return res.status(400).json({ error: "Invalid signature" });
     }
