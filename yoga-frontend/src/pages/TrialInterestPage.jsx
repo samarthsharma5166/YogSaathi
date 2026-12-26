@@ -128,7 +128,7 @@ const TrialInterestPage = () => {
                 </span>
                
                 <p className="text-sm font-bold text-gray-600 leading-relaxed">
-                  We noticed you haven&apos;t joined any live class during your 14-day free trial yet. would you like to continue or opt out.
+                  We noticed you haven&apos;t joined any live class during your 14-day free trial yet. Would you like to continue or opt out?
                 </p>
                 <p className="text-sm font-semibold text-gray-500 leading-relaxed">
                   आप अपनी योग यात्रा जारी रखना चाहते हैं या इससे बाहर निकलना चाहते हैं।
