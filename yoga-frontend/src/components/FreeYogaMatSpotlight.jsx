@@ -23,7 +23,7 @@ const QUALIFYING_PATHS = [
     badge: "Best Value • Daily Live Yoga",
     title: "12 Months Live Membership",
     subtitle: "7 flexible daily slots (5:00 AM – 7:30 PM) + 3 Dietician Webinars + 3 Yoga Demos",
-    ctaLabel: "Claim Free Mat on 12M Plan",
+    ctaLabel: "Enroll & Claim Free Yoga Mat",
     route: "/price",
     icon: Award,
   },
@@ -33,7 +33,7 @@ const QUALIFYING_PATHS = [
     badge: "Personalised 1-on-1 Therapy",
     title: "6 Months YogaCare One-to-One",
     subtitle: "72 personal live sessions (45 mins) tailored to your health goal & schedule",
-    ctaLabel: "Claim Free Mat on 1-on-1",
+    ctaLabel: "Enroll & Claim Free Yoga Mat",
     route: "/yogacare/one-to-one",
     icon: User,
   },
@@ -43,7 +43,7 @@ const QUALIFYING_PATHS = [
     badge: "Small Batches (8–12)",
     title: "6 Months YogaCare Small Groups",
     subtitle: "72 Live Classes + 2 Dietician Sessions + 2 Special Yoga Demos on Zoom",
-    ctaLabel: "Claim Free Mat on Small Groups",
+    ctaLabel: "Enroll & Claim Free Yoga Mat",
     route: "/yogacare/small-groups",
     icon: Users,
   },
@@ -126,16 +126,16 @@ const FreeYogaMatSpotlight = () => {
             {/* Bold Editorial Heading */}
             <div className="space-y-2.5">
               <h2 className="text-[26px]! sm:text-4xl lg:text-[40px] font-black tracking-tight leading-[1.15] text-[#1D4735]">
-                Roll Out Your Practice with a{" "}
+                Enroll now and get a{" "}
                 <span className="text-[#6F2A3B]">
                   FREE 6mm Yoga Mat
                 </span>
               </h2>
-              <p className="text-[#3C4F43] text-sm sm:text-base max-w-2xl leading-relaxed font-medium">
+              {/* <p className="text-[#3C4F43] text-sm sm:text-base max-w-2xl leading-relaxed font-medium">
                 Enroll in <strong className="text-[#1D4735]">12-Month Membership</strong> or{" "}
                 <strong className="text-[#1D4735]">6-Month YogaCare Plan</strong> before{" "}
                 <strong className="text-[#6F2A3B]">26 Jan 2027</strong> and get a premium 6mm anti-slip Yoga Mat.
-              </p>
+              </p> */}
             </div>
 
             {/* Interactive Qualifying Plan Switcher */}
