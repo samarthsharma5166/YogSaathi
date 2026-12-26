@@ -9,7 +9,9 @@ import {
     _free_trial_end,
     _free_trial_end_hindi,
     yoga_end_info_english,
-    yoga_end_template1_hindi
+    yoga_end_template1_hindi,
+    free_trial_attnedance_remiinder_english,
+    free_trial_attnedance_remiinder_hindi
 } from '../utils/messages.js';
 import { differenceInCalendarDays } from 'date-fns';
 
@@ -499,4 +501,213 @@ export const yoga_end_template1_hindi_job = new CronJob('30 18 * * *', async () 
 }, {
     scheduled: true,
     timezone: "Asia/Kolkata",
+});
+
+// =========================================================================
+// 📌 ZERO-ATTENDANCE FREE TRIAL REMINDERS (Day 5 = startDate + 4 Days)
+// 9:15 PM IST -> free_trial_attnedance_remiinder_english
+// 9:30 PM IST -> free_trial_attnedance_remiinder_hindi
+// =========================================================================
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Returns the exact UTC [dayStartUTC, dayEndUTC] boundaries for the IST calendar date `daysAgo`
+ * days before `referenceDate`.
+ */
+export function getISTDayWindowOffset(daysAgo = 0, referenceDate = new Date()) {
+    const todayISTMidnightUTC = getISTCalendarDate(referenceDate);
+    const targetISTMidnightUTC = new Date(todayISTMidnightUTC.getTime() - daysAgo * ONE_DAY_MS);
+    const dayStartUTC = new Date(targetISTMidnightUTC.getTime() - IST_OFFSET_MS);
+    const dayEndUTC = new Date(dayStartUTC.getTime() + ONE_DAY_MS - 1);
+    return { dayStartUTC, dayEndUTC, targetISTMidnightUTC };
+}
+
+/**
+ * Queries active free-trial users whose subscription started `daysOffset` days ago (default: 4,
+ * i.e. on startDate + 4 days) and who have 0 attended classes since their trial start date.
+ * Drives from the narrow 24-hour Subscription startDate window in a single Prisma/SQL query
+ * rather than scanning all users, minimizing scanned rows and network payload.
+ */
+export async function findZeroAttendanceFreeTrialUsers({
+    daysOffset = 4,
+    db = prisma,
+    now = new Date(),
+} = {}) {
+    const { dayStartUTC, dayEndUTC } = getISTDayWindowOffset(daysOffset, now);
+
+    const subscriptions = await db.subscription.findMany({
+        where: {
+            status: "active",
+            expiresAt: { gte: now },
+            startDate: {
+                gte: dayStartUTC,
+                lte: dayEndUTC,
+            },
+            plan: {
+                isFreeTrial: true,
+            },
+            user: {
+                phoneNumber: { not: "" },
+                role: { not: "ADMIN" },
+                subscription: {
+                    none: {
+                        status: "active",
+                        expiresAt: { gte: now },
+                        plan: {
+                            isFreeTrial: false,
+                        },
+                    },
+                },
+                attendance: {
+                    none: {
+                        attended: true,
+                        OR: [
+                            {
+                                yogaClass: {
+                                    date: {
+                                        gte: dayStartUTC,
+                                        lte: now,
+                                    },
+                                },
+                            },
+                            {
+                                attendedAt: {
+                                    gte: dayStartUTC,
+                                    lte: now,
+                                },
+                            },
+                        ],
+                    },
+                },
+            },
+        },
+        distinct: ["userId"],
+        select: {
+            user: {
+                select: {
+                    id: true,
+                    name: true,
+                    phoneNumber: true,
+                },
+            },
+        },
+    });
+
+    const users = subscriptions.map((s) => s.user).filter(Boolean);
+    return { users, dayStartUTC, dayEndUTC };
+}
+
+/**
+ * Sends a WhatsApp attendance reminder template in bounded concurrent batches to active free
+ * trial users on Day 5 (startDate + 4 days) who have 0 recorded attendances.
+ */
+export async function processFreeTrialZeroAttendanceReminders({
+    sendTemplateFn,
+    jobName,
+    daysOffset = 4,
+    db = prisma,
+    now = new Date(),
+    batchSize = 5,
+    batchDelayMs = 150,
+} = {}) {
+    const startedAt = Date.now();
+    try {
+        const { users, dayStartUTC, dayEndUTC } = await findZeroAttendanceFreeTrialUsers({
+            daysOffset,
+            db,
+            now,
+        });
+
+        let sentCount = 0;
+        let failedCount = 0;
+        const normalizedBatchSize = Math.max(1, batchSize);
+
+        for (let i = 0; i < users.length; i += normalizedBatchSize) {
+            const batch = users.slice(i, i + normalizedBatchSize);
+
+            const results = await Promise.allSettled(
+                batch.map(async (user) => {
+                    const cleanPhone = String(user.phoneNumber || "").trim();
+                    if (!cleanPhone) {
+                        return { skipped: true };
+                    }
+                    const displayName = String(user.name || "").trim() || "Member";
+                    await sendTemplateFn(cleanPhone, displayName);
+                    return { skipped: false, phone: cleanPhone };
+                })
+            );
+
+            for (const res of results) {
+                if (res.status === "fulfilled") {
+                    if (!res.value?.skipped) sentCount++;
+                } else {
+                    failedCount++;
+                    console.error(`[${jobName}] Failed to send reminder:`, res.reason?.response?.data || res.reason?.message || res.reason);
+                }
+            }
+
+            if (batchDelayMs > 0 && i + normalizedBatchSize < users.length) {
+                await new Promise((resolve) => setTimeout(resolve, batchDelayMs));
+            }
+        }
+
+        const elapsedMs = Date.now() - startedAt;
+        console.log(
+            `[${jobName}] Completed in ${elapsedMs}ms | Matched: ${users.length}, Sent: ${sentCount}, Failed: ${failedCount}`
+        );
+
+        return {
+            totalMatched: users.length,
+            sentCount,
+            failedCount,
+            targetDateStartUTC: dayStartUTC.toISOString(),
+            targetDateEndUTC: dayEndUTC.toISOString(),
+            elapsedMs,
+        };
+    } catch (err) {
+        console.error(`[${jobName}] Error executing job:`, err);
+        throw err;
+    }
+}
+
+/**
+ * 9:15 PM IST (21:15) -> free_trial_attnedance_remiinder_english
+ * Sent on startDate + 4 days to active free trial users with 0 attendance.
+ */
+export const freeTrialAttendanceReminderEnglishJob = CronJob.from({
+    cronTime: '15 21 * * *',
+    onTick: async () => {
+        try {
+            await processFreeTrialZeroAttendanceReminders({
+                sendTemplateFn: free_trial_attnedance_remiinder_english,
+                jobName: "freeTrialAttendanceReminderEnglishJob",
+            });
+        } catch (err) {
+            console.error("[freeTrialAttendanceReminderEnglishJob] Top-level cron error:", err);
+        }
+    },
+    start: false,
+    timeZone: "Asia/Kolkata",
+});
+
+/**
+ * 9:30 PM IST (21:30) -> free_trial_attnedance_remiinder_hindi
+ * Sent on startDate + 4 days to active free trial users with 0 attendance.
+ */
+export const freeTrialAttendanceReminderHindiJob = CronJob.from({
+    cronTime: '30 21 * * *',
+    onTick: async () => {
+        try {
+            await processFreeTrialZeroAttendanceReminders({
+                sendTemplateFn: free_trial_attnedance_remiinder_hindi,
+                jobName: "freeTrialAttendanceReminderHindiJob",
+            });
+        } catch (err) {
+            console.error("[freeTrialAttendanceReminderHindiJob] Top-level cron error:", err);
+        }
+    },
+    start: false,
+    timeZone: "Asia/Kolkata",
 });
