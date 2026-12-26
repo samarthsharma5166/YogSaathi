@@ -4,6 +4,7 @@ import { fetchPlans, getActiveOffer } from "../services/api";
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import SEO from "../components/SEO";
+import freeYogaMatImg from "../assets/free_yoga_mat.jpg";
 
 
 const planHighlights = {
@@ -523,8 +524,15 @@ const Pricing = () => {
                           ₹{effectivePerMonthInr} / month
                         </div>
                         {plan.duration === 12 && (
-                          <div className="mt-2.5 inline-flex items-center justify-center gap-1 bg-gradient-to-r from-amber-100 to-yellow-100 text-amber-950 border-2 border-amber-400 text-xs font-black px-3 py-1 rounded-full mx-auto shadow-xs tracking-wide">
-                            🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)
+                          <div className="mt-2.5 flex items-center gap-2.5 bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100 border-2 border-amber-400 rounded-xl p-2 shadow-xs text-left">
+                            <img
+                              src={freeYogaMatImg}
+                              alt="Free 6mm Anti-Slip Yoga Mat"
+                              className="w-10 h-12 object-contain rounded-lg bg-white p-0.5 border border-amber-200 shrink-0"
+                            />
+                            <span className="text-[11px] font-black text-amber-950 leading-snug">
+                              🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)
+                            </span>
                           </div>
                         )}
                       </>
@@ -566,8 +574,15 @@ const Pricing = () => {
                           ${effectivePerMonthUsd} / month
                         </div>
                         {plan.duration === 12 && (
-                          <div className="mt-2.5 inline-flex items-center justify-center gap-1 bg-gradient-to-r from-amber-100 to-yellow-100 text-amber-950 border-2 border-amber-400 text-xs font-black px-3 py-1 rounded-full mx-auto shadow-xs tracking-wide">
-                            🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)
+                          <div className="mt-2.5 flex items-center gap-2.5 bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100 border-2 border-amber-400 rounded-xl p-2 shadow-xs text-left">
+                            <img
+                              src={freeYogaMatImg}
+                              alt="Free 6mm Anti-Slip Yoga Mat"
+                              className="w-10 h-12 object-contain rounded-lg bg-white p-0.5 border border-amber-200 shrink-0"
+                            />
+                            <span className="text-[11px] font-black text-amber-950 leading-snug">
+                              🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)
+                            </span>
                           </div>
                         )}
                       </>

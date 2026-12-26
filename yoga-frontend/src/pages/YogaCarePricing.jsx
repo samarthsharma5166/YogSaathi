@@ -9,6 +9,7 @@ import {
   Users,
   User
 } from "lucide-react";
+import freeYogaMatImg from "../assets/free_yoga_mat.jpg";
 
 const PRICING_DATA = {
   india: {
@@ -435,8 +436,15 @@ const YogaCarePricing = () => {
                         Full payment for {plan.duration} - {plan.classesCount} live classes
                       </p>
                       {plan.months === 6 && (
-                        <div className="inline-flex items-center justify-center gap-1 bg-amber-100 text-amber-950 border border-amber-400 text-[10px] font-black px-2.5 py-0.5 rounded-full">
-                          🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)
+                        <div className="mt-1 flex items-center justify-center gap-2.5 bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100 border-2 border-amber-400 rounded-xl p-2 shadow-xs text-left">
+                          <img
+                            src={freeYogaMatImg}
+                            alt="Free 6mm Anti-Slip Yoga Mat"
+                            className="w-10 h-12 object-contain rounded-lg bg-white p-0.5 border border-amber-200 shrink-0"
+                          />
+                          <span className="text-[11px] font-black text-amber-950 leading-snug">
+                            🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)
+                          </span>
                         </div>
                       )}
                     </div>

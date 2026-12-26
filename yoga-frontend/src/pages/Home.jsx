@@ -36,6 +36,7 @@ import { registerUser } from "../services/api";
 import { MdOutlineFreeBreakfast } from "react-icons/md";
 import Testimonials from "../components/Testimonials";
 import SEO from "../components/SEO";
+import FreeYogaMatSpotlight from "../components/FreeYogaMatSpotlight";
 
 const teamMembers = [
   {
@@ -378,6 +379,8 @@ const HomePage = () => {
       {/* </div> */} 
 
       <Mainslider />
+
+      <FreeYogaMatSpotlight />
 
       {/* <section className="trusted-section"> */}
       {/* <h4 className="subheading">Welcome to Yoga Website</h4>

@@ -25,6 +25,7 @@ import CustomPhoneInput from "../components/CustomPhoneInput";
 import { YOGA_CARE_PLANS, YOGA_CARE_PROGRAMS } from "../config/yogaCarePlans.js";
 import { createYogaCareRegistration, verifyYogaCarePayment } from "../services/api.js";
 import SEO from "../components/SEO";
+import freeYogaMatImg from "../assets/free_yoga_mat.jpg";
 
 const YogaCare = ({ participantMode = "individual" }) => {
   const isSmallGroup = participantMode === "group_2_5";
@@ -399,6 +400,22 @@ const YogaCare = ({ participantMode = "individual" }) => {
                   </div>
                 </div>
                 
+                <div className="mt-3 bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100 border border-amber-300 rounded-xl p-3 flex items-center gap-3 shadow-xs">
+                  <img
+                    src={freeYogaMatImg}
+                    alt="Free 6mm Anti-Slip Yoga Mat"
+                    className="w-12 h-14 object-contain rounded-lg bg-white p-1 border border-amber-200 shrink-0"
+                  />
+                  <div>
+                    <div className="text-xs sm:text-sm font-black text-amber-950">
+                      🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)
+                    </div>
+                    <p className="text-[11px] font-semibold text-amber-900/80">
+                      Included free on 6-Month {isSmallGroup ? "Small Groups" : "One-to-One"} plans!
+                    </p>
+                  </div>
+                </div>
+
                 <p className="text-[#3B6D11]  italic text-xs font-semibold pt-2">
                   ✨ Personalised Yoga. Individual Attention. Your Wellness Journey.
                 </p>
@@ -622,8 +639,15 @@ const YogaCare = ({ participantMode = "individual" }) => {
                               )}
                             </div>
                             {plan.freeGiftText && (
-                              <div className="mt-2 inline-flex items-center gap-1 bg-amber-100 text-amber-950 border border-amber-400 text-[10px] font-black px-2.5 py-0.5 rounded-full">
-                                {plan.freeGiftText}
+                              <div className="mt-2.5 flex items-center gap-2 bg-gradient-to-r from-amber-50 to-yellow-100 border border-amber-400 rounded-xl p-2">
+                                <img
+                                  src={freeYogaMatImg}
+                                  alt="Free 6mm Anti-Slip Yoga Mat"
+                                  className="w-9 h-11 object-contain rounded-lg bg-white p-0.5 border border-amber-200 shrink-0"
+                                />
+                                <span className="text-[10.5px] font-black text-amber-950 leading-tight">
+                                  {plan.freeGiftText}
+                                </span>
                               </div>
                             )}
                           </div>
