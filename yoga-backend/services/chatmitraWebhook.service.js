@@ -107,22 +107,37 @@ export function extractWebhookDetails(payload = {}) {
 
     const senderPhone =
         data.from ||
+        data.sender ||
+        data.phone ||
+        data.mobile ||
+        data.phoneNumber ||
         data.recipient_mobile_number ||
         data.contact?.wa_id ||
         data.contact?.phone ||
+        data.contact?.mobile ||
+        data.customer?.phone ||
         payload.from ||
         "";
 
-    const buttonObj = data.message?.button || data.button || {};
+    const buttonObj =
+        (typeof data.message?.button === "object" && data.message?.button) ||
+        (typeof data.button === "object" && data.button) ||
+        {};
     const interactiveReply =
         data.message?.interactive?.button_reply ||
         data.interactive?.button_reply ||
+        data.message?.button_reply ||
+        data.button_reply ||
+        data.reply ||
         {};
 
     const replyId = String(
         data.replyId ||
+        data.reply_id ||
         buttonObj?.payload ||
+        buttonObj?.id ||
         interactiveReply?.id ||
+        (typeof data.payload === "string" ? data.payload : "") ||
         ""
     ).trim();
 
@@ -131,13 +146,16 @@ export function extractWebhookDetails(payload = {}) {
         interactiveReply?.title ||
         data.message?.text?.body ||
         (typeof data.message?.text === "string" ? data.message.text : "") ||
+        data.message?.body ||
         data.text ||
+        data.body ||
         ""
     ).trim();
 
     const contextMessageId = String(
         data.context?.message_id ||
         data.context?.id ||
+        data.message?.context?.message_id ||
         data.message?.context?.id ||
         ""
     ).trim() || null;
@@ -294,11 +312,18 @@ export async function processChatMitraWebhookEvent(
         });
 
         if (pendingInvite) {
-            await db.trialRestartInvite.update({
-                where: { id: pendingInvite.id },
-                data: { wamid: details.wamid },
-            });
-            return { handled: true, action: "BOUND_WAMID", inviteId: pendingInvite.id };
+            try {
+                await db.trialRestartInvite.update({
+                    where: { id: pendingInvite.id },
+                    data: { wamid: details.wamid },
+                });
+                return { handled: true, action: "BOUND_WAMID", inviteId: pendingInvite.id };
+            } catch (wamidErr) {
+                if (wamidErr?.code === "P2002") {
+                    return { handled: false, reason: "duplicate_wamid_ignored" };
+                }
+                throw wamidErr;
+            }
         }
         return { handled: false, reason: "no_unbound_invite" };
     }

@@ -3398,6 +3398,28 @@ export const _14_days_free_yoga_2027 = (number, name) => {
     });
 };
 
+const DEFAULT_TRIAL_2027_COVER_IMAGE_EN = "https://cdn.chatmitra.com/images/1755668233917_logomain.png";
+const DEFAULT_TRIAL_2027_COVER_IMAGE_HI = "https://cdn.chatmitra.com/images/logo%20YogSaathi_1774509874462.png";
+
+/**
+ * Resolves the cover photo URL for English or Hindi Trial 2027 follow-up chats.
+ */
+function getTrial2027CoverImage(language = "en", purpose = "accepted") {
+    const isHindi = language === "hi";
+    if (purpose === "share") {
+        if (isHindi && process.env.CHATMITRA_TRIAL_2027_SHARE_IMAGE_HI?.trim()) {
+            return process.env.CHATMITRA_TRIAL_2027_SHARE_IMAGE_HI.trim();
+        }
+        if (!isHindi && process.env.CHATMITRA_TRIAL_2027_SHARE_IMAGE?.trim()) {
+            return process.env.CHATMITRA_TRIAL_2027_SHARE_IMAGE.trim();
+        }
+    }
+    if (isHindi) {
+        return process.env.CHATMITRA_TRIAL_2027_COVER_IMAGE_HI?.trim() || DEFAULT_TRIAL_2027_COVER_IMAGE_HI;
+    }
+    return process.env.CHATMITRA_TRIAL_2027_COVER_IMAGE?.trim() || DEFAULT_TRIAL_2027_COVER_IMAGE_EN;
+}
+
 /**
  * Sends a plain text message inside the active 24-hour customer reply window.
  */
@@ -3418,30 +3440,19 @@ export const sendChatMitraRawText = (number, name, text) => {
 };
 
 /**
- * Sends a WhatsApp interactive message with a single Quick Reply button (title <= 20 chars).
+ * Sends a WhatsApp image message with caption inside the active 24-hour reply window.
  */
-export const sendChatMitraInteractiveButton = (number, name, bodyText, buttonId, buttonTitle) => {
+export const sendChatMitraImageWithCaption = (number, name, imageUrl, caption) => {
     return postChatMitraMessage({
         recipient_mobile_number: number,
         messages: [
             {
                 kind: "raw",
                 payload: {
-                    type: "interactive",
-                    interactive: {
-                        type: "button",
-                        body: { text: bodyText },
-                        action: {
-                            buttons: [
-                                {
-                                    type: "reply",
-                                    reply: {
-                                        id: buttonId,
-                                        title: buttonTitle
-                                    }
-                                }
-                            ]
-                        }
+                    type: "image",
+                    image: {
+                        link: imageUrl,
+                        caption
                     }
                 }
             }
@@ -3451,7 +3462,59 @@ export const sendChatMitraInteractiveButton = (number, name, bodyText, buttonId,
 };
 
 /**
+ * Sends a WhatsApp interactive message with a Quick Reply button (title <= 20 chars)
+ * and optional cover image header.
+ */
+export const sendChatMitraInteractiveButton = (
+    number,
+    name,
+    bodyText,
+    buttonId,
+    buttonTitle,
+    headerImageUrl = null
+) => {
+    const interactive = {
+        type: "button",
+        ...(headerImageUrl
+            ? {
+                header: {
+                    type: "image",
+                    image: { link: headerImageUrl }
+                }
+            }
+            : {}),
+        body: { text: bodyText },
+        action: {
+            buttons: [
+                {
+                    type: "reply",
+                    reply: {
+                        id: buttonId,
+                        title: buttonTitle
+                    }
+                }
+            ]
+        }
+    };
+
+    return postChatMitraMessage({
+        recipient_mobile_number: number,
+        messages: [
+            {
+                kind: "raw",
+                payload: {
+                    type: "interactive",
+                    interactive
+                }
+            }
+        ],
+        customer_name: name
+    });
+};
+
+/**
  * Message 1: Sent immediately after user clicks Yes on 14_days_free_yoga_2027 (English or Hindi).
+ * Includes a cover photo header and an Invite Friends quick-reply button.
  */
 export const sendTrial2027AcceptedMessage = async ({
     number,
@@ -3461,8 +3524,10 @@ export const sendTrial2027AcceptedMessage = async ({
     startDateDot,
     classJoinLink,
     language = "en",
+    coverImageUrl,
 }) => {
     const isHindi = language === "hi";
+    const resolvedCover = coverImageUrl || getTrial2027CoverImage(language, "accepted");
     const customTemplate = isHindi
         ? process.env.CHATMITRA_TRIAL_CONFIRMED_TEMPLATE_HI?.trim()
         : process.env.CHATMITRA_TRIAL_CONFIRMED_TEMPLATE?.trim();
@@ -3477,6 +3542,15 @@ export const sendTrial2027AcceptedMessage = async ({
                         name: customTemplate,
                         language: isHindi ? "hi" : "en",
                         components: [
+                            {
+                                type: "header",
+                                parameters: [
+                                    {
+                                        type: "image",
+                                        image: { link: resolvedCover }
+                                    }
+                                ]
+                            },
                             {
                                 type: "body",
                                 parameters: [
@@ -3536,24 +3610,28 @@ export const sendTrial2027AcceptedMessage = async ({
             name,
             bodyText,
             buttonId,
-            buttonTitle
+            buttonTitle,
+            resolvedCover
         );
     } catch (interactiveErr) {
-        console.warn("[ChatMitra] Interactive button failed, falling back to text:", interactiveErr?.response?.data || interactiveErr.message);
+        console.warn("[ChatMitra] Interactive image+button failed, falling back to text:", interactiveErr?.response?.data || interactiveErr.message);
         return sendChatMitraRawText(number, name, bodyText);
     }
 };
 
 /**
  * Message 2: Sent after user clicks Invite Friends & Relatives (English or Hindi).
+ * Sends a forwardable cover photo + referral registration caption in one WhatsApp message.
  */
-export const sendTrial2027ReferralShareMessage = ({
+export const sendTrial2027ReferralShareMessage = async ({
     number,
     name,
     startDateDot,
     referralRegisterLink,
     language = "en",
+    coverImageUrl,
 }) => {
+    const resolvedCover = coverImageUrl || getTrial2027CoverImage(language, "share");
     const shareText = language === "hi"
         ? [
             `निःशुल्क योग से जुड़ने के लिए कृपया इस संदेश को अपने परिचितों एवं ग्रुप्स में फॉरवर्ड करें।`,
@@ -3588,7 +3666,12 @@ export const sendTrial2027ReferralShareMessage = ({
             `${referralRegisterLink}`,
         ].join("\n");
 
-    return sendChatMitraRawText(number, name, shareText);
+    try {
+        return await sendChatMitraImageWithCaption(number, name, resolvedCover, shareText);
+    } catch (imgErr) {
+        console.warn("[ChatMitra] Referral share image failed, falling back to text:", imgErr?.response?.data || imgErr.message);
+        return sendChatMitraRawText(number, name, shareText);
+    }
 };
 
 

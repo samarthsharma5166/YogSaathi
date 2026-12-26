@@ -597,22 +597,34 @@ async function dispatchTrialRestartInvites(message, sendTemplateFn, metaTemplate
             if (!cleanPhone) continue;
 
             const response = await sendTemplateFn(cleanPhone, user.name || "Yogi");
-            const wamid =
+            const rawWamid =
                 response?.data?.message_id ||
                 response?.data?.wamid ||
                 response?.data?.messages?.[0]?.id ||
                 null;
+            const wamid = rawWamid && String(rawWamid).trim() ? String(rawWamid).trim() : null;
 
-            await prisma.trialRestartInvite.create({
-                data: {
-                    userId: user.id,
-                    phoneNumber: cleanPhone,
-                    templateName: metaTemplateName,
-                    wamid,
-                    trialStartDate,
-                    status: "SENT",
-                },
-            });
+            const invitePayload = {
+                userId: user.id,
+                phoneNumber: cleanPhone,
+                templateName: metaTemplateName,
+                wamid,
+                trialStartDate,
+                status: "SENT",
+            };
+
+            try {
+                await prisma.trialRestartInvite.create({ data: invitePayload });
+            } catch (dbErr) {
+                // If ChatMitra returns a non-unique batch/placeholder ID across recipients, still record invite without wamid
+                if (dbErr?.code === "P2002" && wamid) {
+                    await prisma.trialRestartInvite.create({
+                        data: { ...invitePayload, wamid: null },
+                    });
+                } else {
+                    throw dbErr;
+                }
+            }
 
             await new Promise(resolve => setTimeout(resolve, 100));
         } catch (error) {
