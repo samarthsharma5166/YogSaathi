@@ -183,7 +183,29 @@ const UserPage = () => {
             
                   </div>
                 </div>
-                <div className="flex space-x-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="bg-white/15 backdrop-blur-sm border border-white/25 px-3.5 py-2 rounded-lg flex items-center gap-2.5 text-white">
+                    <span className="text-xs font-bold whitespace-nowrap">Message Block</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(user.messagesBlock)}
+                      disabled={togglingBlock}
+                      onClick={handleToggleBlock}
+                      className={`relative inline-flex h-5 w-10 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50 ${
+                        user.messagesBlock ? 'bg-red-500' : 'bg-emerald-900/60'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out ${
+                          user.messagesBlock ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                    <span className="text-xs font-extrabold">
+                      {user.messagesBlock ? 'Blocked' : 'Active'}
+                    </span>
+                  </div>
                   <button
                     onClick={handleEdit}
                     className="bg-blue-500 bg-opacity-20 hover:bg-opacity-30 text-white px-4 py-2 rounded-lg transition duration-200 flex items-center space-x-2"
@@ -271,6 +293,11 @@ const UserPage = () => {
                       {user.messagesBlock ? 'Blocked' : 'Active'}
                     </span>
                   </div>
+                  {user.messagesBlock && user.messagesBlockedAt && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Blocked on {formatDate(user.messagesBlockedAt)}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
