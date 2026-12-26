@@ -91,7 +91,7 @@ const TrialInterestPage = () => {
             <HeartHandshake className="w-6 h-6 text-amber-300 shrink-0" />
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-100 m-0">
-                YogSaathi Free Trial Check-In
+                YogSaathi 14 Days Free Yoga Trial
               </p>
             </div>
           </div>
@@ -127,9 +127,13 @@ const TrialInterestPage = () => {
                   <Sparkles className="w-3.5 h-3.5" /> Namaste, {userName}
                 </span>
                
-                <p className="text-sm text-gray-600 leading-relaxed">
-                  We noticed you haven&apos;t joined any live class during your 14-day free trial yet. Let us know if you&apos;d like to continue or opt out.
+                <p className="text-sm font-bold text-gray-600 leading-relaxed">
+                  We noticed you haven&apos;t joined any live class during your 14-day free trial yet. would you like to continue or opt out.
                 </p>
+                <p className="text-sm font-semibold text-gray-500 leading-relaxed">
+                  आप अपनी योग यात्रा जारी रखना चाहते हैं या इससे बाहर निकलना चाहते हैं।
+                </p>
+                    
               </div>
 
               {/* Current Status Notice if already blocked or just submitted */}
