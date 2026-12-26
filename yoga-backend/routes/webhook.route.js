@@ -1,5 +1,5 @@
 import express from "express";
-import { handleChatMitraWebhook } from "../controllers/webhook.controller.js";
+import { handleChatMitraWebhook } from "../controllers/chatmitraWebhook.controller.js";
 
 const router = express.Router();
 
