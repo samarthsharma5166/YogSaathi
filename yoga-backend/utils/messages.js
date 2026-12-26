@@ -3343,3 +3343,209 @@ export const trial_non_attendance_option_hindi = (number,name,link)=>{
         })
     )
 }
+
+
+const CHATMITRA_DEVELOPER_API_URL = "https://backend.chatmitra.com/developer/api/send_message";
+const CHATMITRA_DEVELOPER_AUTH = "Bearer 15fa2ce18fcc924d167aa3c40d0e4730:402cb6d73f369a822d288b5494fbd374868d0f640c9ce9ee8c0ac822091b9f5bcc5bff29f1522fac7c54dbeebdf1a1a244177b891d5a36262ccea99c3f89bfd231cfefa1182ffdd8534165190c937195234b4e211b7c81bf14401dd8d5bfa0d16abf9cf6fb4bb3ba3706a5d777152b6032705b0e992e6bc1d9f0bd7857e7d34ad25a81d3dd4f1a633fa8c4abaadab23f9b2308dce696731a2af52c539080b79f397a7379732662f262c0e7088faf4c3d0e29c73e648c1e17945c2e6a0383c15e";
+
+/**
+ * Shared ChatMitra Developer API dispatcher.
+ */
+function postChatMitraMessage(payload) {
+    return axios.post(CHATMITRA_DEVELOPER_API_URL, payload, {
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": CHATMITRA_DEVELOPER_AUTH
+        }
+    });
+}
+
+export const _14_days_free_yoga_2027 = (number, name) => {
+    return postChatMitraMessage({
+        recipient_mobile_number: number,
+        messages: [
+            {
+                kind: "template",
+                template: {
+                    name: "14_days_free_yoga_2027",
+                    language: "en",
+                    components: [
+                        {
+                            type: "header",
+                            parameters: [
+                                {
+                                    type: "image",
+                                    image: {
+                                        link: "https://cdn.chatmitra.com/images/1755668233917_logomain.png"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            type: "body",
+                            parameters: [
+                                {
+                                    type: "text",
+                                    text: name
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        ],
+        customer_name: name
+    });
+};
+
+/**
+ * Sends a plain text message inside the active 24-hour customer reply window.
+ */
+export const sendChatMitraRawText = (number, name, text) => {
+    return postChatMitraMessage({
+        recipient_mobile_number: number,
+        messages: [
+            {
+                kind: "raw",
+                payload: {
+                    type: "text",
+                    text: { body: text }
+                }
+            }
+        ],
+        customer_name: name
+    });
+};
+
+/**
+ * Sends a WhatsApp interactive message with a single Quick Reply button (title <= 20 chars).
+ */
+export const sendChatMitraInteractiveButton = (number, name, bodyText, buttonId, buttonTitle) => {
+    return postChatMitraMessage({
+        recipient_mobile_number: number,
+        messages: [
+            {
+                kind: "raw",
+                payload: {
+                    type: "interactive",
+                    interactive: {
+                        type: "button",
+                        body: { text: bodyText },
+                        action: {
+                            buttons: [
+                                {
+                                    type: "reply",
+                                    reply: {
+                                        id: buttonId,
+                                        title: buttonTitle
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        ],
+        customer_name: name
+    });
+};
+
+/**
+ * Message 1: Sent immediately after user clicks "Yes, I Want to Avail" on 14_days_free_yoga_2027.
+ * Uses approved template if CHATMITRA_TRIAL_CONFIRMED_TEMPLATE is set, otherwise sends an
+ * interactive quick-reply button (with plain-text fallback).
+ */
+export const sendTrial2027AcceptedMessage = async ({
+    number,
+    name,
+    startDateLong,
+    startDateDot,
+    classJoinLink,
+}) => {
+    const customTemplate = process.env.CHATMITRA_TRIAL_CONFIRMED_TEMPLATE?.trim();
+    if (customTemplate) {
+        return postChatMitraMessage({
+            recipient_mobile_number: number,
+            messages: [
+                {
+                    kind: "template",
+                    template: {
+                        name: customTemplate,
+                        language: "en",
+                        components: [
+                            {
+                                type: "body",
+                                parameters: [
+                                    { type: "text", text: name },
+                                    { type: "text", text: classJoinLink }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ],
+            customer_name: name
+        });
+    }
+
+    const bodyText = [
+        `Dear ${name},`,
+        `🙏 Thank you for choosing YogSaathi's 14 Days FREE Yoga Trial!`,
+        `✨ WELCOME 2027 WITH YOGA!`,
+        `📅 Your Yoga starts on ${startDateLong}.`,
+        `⏰ Class Schedule (IST)`,
+        `🌅 Morning: 5:00 AM / 6:00 AM / 7:00 AM / 8:30 AM`,
+        `🌆 Evening: 5:30 PM / 6:30 PM / 7:30 PM`,
+        `🔗 Your FREE Yoga Class Link:`,
+        `${classJoinLink}`,
+        `👉 Join class (any time slot) by clicking the above link at the scheduled time, starting ${startDateDot}.`,
+        ``,
+        `👨‍👩‍👧‍👦 Invite your friends and relatives to join Free Yoga - Click the button below.`,
+        `Warm Regards,`,
+        `Team YogSaathi`,
+    ].join("\n");
+
+    try {
+        // Meta enforces a strict 20-char limit on raw interactive button titles
+        return await sendChatMitraInteractiveButton(
+            number,
+            name,
+            bodyText,
+            "INVITE_FRIENDS_RELATIVES_2027",
+            "Invite Friends"
+        );
+    } catch (interactiveErr) {
+        console.warn("[ChatMitra] Interactive button failed, falling back to text:", interactiveErr?.response?.data || interactiveErr.message);
+        return sendChatMitraRawText(number, name, bodyText);
+    }
+};
+
+/**
+ * Message 2: Sent after user clicks "Invite Friends & Relatives" / "Invite Friends".
+ * Shares ready-to-forward referral message with the user's unique registration referral link.
+ */
+export const sendTrial2027ReferralShareMessage = ({
+    number,
+    name,
+    startDateDot,
+    referralRegisterLink,
+}) => {
+    const shareText = [
+        `Pl forward this message to people/ groups to join free yoga`,
+        ``,
+        `🙏 I have joined YogSaathi's 14 Days FREE Yoga Trial starting from ${startDateDot}.`,
+        `Why don't you join too?`,
+        ``,
+        `🧘 YogSaathi offers:`,
+        `✅ 7 Live Yoga Classes daily (5 AM to 7:30 PM)`,
+        `✅ A New Topic every day`,
+        `👩‍🏫 3 Experienced Yoga Trainers`,
+        `🎓 Founded by an IIT Graduate with 38 years of Corporate Experience`,
+        ``,
+        `✨ Let's welcome 2027 with Yoga!`,
+        `👇 Click below to register for 14 Days FREE Yoga Trial:`,
+        `${referralRegisterLink}`,
+    ].join("\n");
+
+    return sendChatMitraRawText(number, name, shareText);
+};

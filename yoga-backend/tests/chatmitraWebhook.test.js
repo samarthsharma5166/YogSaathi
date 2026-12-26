@@ -1,0 +1,174 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import {
+    verifyChatMitraSignature,
+    normalizePhoneVariants,
+    formatTrialDatesIST,
+    buildTrialWindowIST,
+    classifyTrialWebhookAction,
+    processChatMitraWebhookEvent,
+} from "../services/chatmitraWebhook.service.js";
+
+test("verifyChatMitraSignature validates plain-hex HMAC-SHA256 signatures and rejects mismatches", () => {
+    const secret = "test_webhook_secret_123";
+    const rawBody = Buffer.from(JSON.stringify({ event: "message.received", from: "919876543210" }));
+    const validHex = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
+
+    assert.equal(verifyChatMitraSignature(rawBody, validHex, secret), true);
+    assert.equal(verifyChatMitraSignature(rawBody, `sha256=${validHex}`, secret), true);
+    assert.equal(verifyChatMitraSignature(rawBody, "deadbeef", secret), false);
+    assert.equal(verifyChatMitraSignature(Buffer.from("{}"), validHex, secret), false);
+});
+
+test("normalizePhoneVariants matches 10-digit, 91-prefix, and +91 formats", () => {
+    const variants = normalizePhoneVariants("919876543210");
+    assert.ok(variants.includes("9876543210"));
+    assert.ok(variants.includes("+919876543210"));
+    assert.ok(variants.includes("919876543210"));
+});
+
+test("formatTrialDatesIST formats ordinal long date and dd.MM.yyyy dot date in IST", () => {
+    const { startDateLong, startDateDot } = formatTrialDatesIST(new Date("2027-01-04T01:00:00+05:30"));
+    assert.equal(startDateLong, "4th January 2027");
+    assert.equal(startDateDot, "04.01.2027");
+
+    assert.equal(formatTrialDatesIST(new Date("2027-01-01T01:00:00+05:30")).startDateLong, "1st January 2027");
+    assert.equal(formatTrialDatesIST(new Date("2027-01-02T01:00:00+05:30")).startDateLong, "2nd January 2027");
+    assert.equal(formatTrialDatesIST(new Date("2027-01-03T01:00:00+05:30")).startDateLong, "3rd January 2027");
+    assert.equal(formatTrialDatesIST(new Date("2027-01-21T01:00:00+05:30")).startDateLong, "21st January 2027");
+});
+
+test("buildTrialWindowIST calculates 14-day IST trial bounds from startDate", () => {
+    const { startDate, expiresAt } = buildTrialWindowIST(new Date("2027-01-04T01:00:00+05:30"), 14);
+    assert.equal(startDate.toISOString(), new Date("2027-01-04T01:00:00+05:30").toISOString());
+    assert.equal(expiresAt.toISOString(), new Date("2027-01-17T21:00:00+05:30").toISOString());
+});
+
+test("classifyTrialWebhookAction maps template buttons accurately", () => {
+    assert.equal(classifyTrialWebhookAction({ buttonText: "Yes, I Want to Avail" }), "AVAIL_TRIAL");
+    assert.equal(classifyTrialWebhookAction({ replyId: "14_days_free_yoga_2027_qr_0" }), "AVAIL_TRIAL");
+    assert.equal(classifyTrialWebhookAction({ buttonText: "Invite Friends & Relatives" }), "INVITE_RELATIVES");
+    assert.equal(classifyTrialWebhookAction({ replyId: "INVITE_FRIENDS_RELATIVES_2027", buttonText: "Invite Friends" }), "INVITE_RELATIVES");
+    assert.equal(classifyTrialWebhookAction({ buttonText: "Not Interested" }), "DECLINE");
+    assert.equal(classifyTrialWebhookAction({ buttonText: "Hello how are you?" }), null);
+});
+
+test("processChatMitraWebhookEvent binds wamid, activates 14-day trial once, and shares referral link", async () => {
+    const state = {
+        user: {
+            id: "user-1",
+            name: "Aarav",
+            phoneNumber: "9876543210",
+            referralCode: "aarav-abc123",
+            referralPoints: 2,
+        },
+        invite: {
+            id: "inv-1",
+            userId: "user-1",
+            phoneNumber: "9876543210",
+            templateName: "14_days_free_yoga_2027",
+            wamid: null,
+            trialStartDate: new Date("2027-01-04T01:00:00+05:30"),
+            status: "SENT",
+            subscriptionId: null,
+        },
+        createdSubs: [],
+        acceptedMsgs: [],
+        referralMsgs: [],
+    };
+
+    const mockDb = {
+        user: {
+            findFirst: async () => state.user,
+        },
+        plan: {
+            findFirst: async () => ({ id: "plan-trial", duration: 14 }),
+        },
+        trialRestartInvite: {
+            findFirst: async () => state.invite,
+            update: async ({ data }) => {
+                state.invite = { ...state.invite, ...data };
+                return state.invite;
+            },
+        },
+        subscription: {
+            findFirst: async () => null,
+            create: async ({ data }) => {
+                const sub = { id: `sub-${state.createdSubs.length + 1}`, ...data };
+                state.createdSubs.push(sub);
+                return sub;
+            },
+        },
+    };
+
+    // 1. Outbound message.sent binds wamid
+    const sentRes = await processChatMitraWebhookEvent(
+        { event: "message.sent", from: "919876543210", wamid: "wamid.xyz123" },
+        { db: mockDb }
+    );
+    assert.equal(sentRes.action, "BOUND_WAMID");
+    assert.equal(state.invite.wamid, "wamid.xyz123");
+
+    // 2. Inbound click "Yes, I Want to Avail"
+    const availRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "919876543210",
+            context: { message_id: "wamid.xyz123" },
+            message: { button: { text: "Yes, I Want to Avail" } },
+        },
+        {
+            db: mockDb,
+            sendAcceptedFn: async (msg) => state.acceptedMsgs.push(msg),
+            sendReferralShareFn: async (msg) => state.referralMsgs.push(msg),
+            baseUrl: "https://yogsaathi.com",
+        }
+    );
+    assert.equal(availRes.action, "AVAIL_TRIAL");
+    assert.equal(state.createdSubs.length, 1);
+    assert.equal(state.invite.status, "ACCEPTED");
+    assert.equal(state.acceptedMsgs.length, 1);
+    assert.equal(state.acceptedMsgs[0].startDateLong, "4th January 2027");
+    assert.equal(state.acceptedMsgs[0].startDateDot, "04.01.2027");
+    assert.equal(state.acceptedMsgs[0].classJoinLink, "https://yogsaathi.com/class/join?ref=aarav-abc123_2");
+
+    // 3. Re-click "Yes, I Want to Avail" is idempotent (no 2nd subscription created)
+    await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "919876543210",
+            context: { message_id: "wamid.xyz123" },
+            message: { button: { text: "Yes, I Want to Avail" } },
+        },
+        {
+            db: mockDb,
+            sendAcceptedFn: async (msg) => state.acceptedMsgs.push(msg),
+            baseUrl: "https://yogsaathi.com",
+        }
+    );
+    assert.equal(state.createdSubs.length, 1);
+
+    // 4. Click "Invite Friends & Relatives" -> sends Message 2 with referral register link
+    const shareRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "919876543210",
+            message: {
+                interactive: {
+                    button_reply: { id: "INVITE_FRIENDS_RELATIVES_2027", title: "Invite Friends" },
+                },
+            },
+        },
+        {
+            db: mockDb,
+            sendReferralShareFn: async (msg) => state.referralMsgs.push(msg),
+            baseUrl: "https://yogsaathi.com",
+        }
+    );
+    assert.equal(shareRes.action, "INVITE_RELATIVES");
+    assert.equal(state.invite.status, "SHARED");
+    assert.equal(state.referralMsgs.length, 1);
+    assert.equal(state.referralMsgs[0].startDateDot, "04.01.2027");
+    assert.equal(state.referralMsgs[0].referralRegisterLink, "https://yogsaathi.com/auth/register?ref=aarav-abc123");
+});

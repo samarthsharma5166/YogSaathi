@@ -1,0 +1,438 @@
+import crypto from "crypto";
+import { prisma } from "../db/db.js";
+import {
+    sendTrial2027AcceptedMessage,
+    sendTrial2027ReferralShareMessage,
+} from "../utils/messages.js";
+
+const DEFAULT_TRIAL_START_DATE = "2027-01-04";
+
+/**
+ * Verifies ChatMitra's plain-hex HMAC-SHA256 `X-Webhook-Signature` header against raw request body.
+ */
+export function verifyChatMitraSignature(rawBody, receivedSignature, secret) {
+    if (!secret) return true; // If no secret configured, skip verification
+    if (!rawBody || !receivedSignature) return false;
+
+    const expectedHex = crypto
+        .createHmac("sha256", secret)
+        .update(rawBody)
+        .digest("hex");
+
+    const cleanReceived = String(receivedSignature).trim().replace(/^sha256=/i, "");
+    const expectedBuf = Buffer.from(expectedHex, "utf8");
+    const receivedBuf = Buffer.from(cleanReceived, "utf8");
+
+    if (expectedBuf.length !== receivedBuf.length) {
+        return false;
+    }
+    return crypto.timingSafeEqual(expectedBuf, receivedBuf);
+}
+
+/**
+ * Returns possible DB phone formats for an incoming WhatsApp number (e.g. "9198...", "+9198...", "98...").
+ */
+export function normalizePhoneVariants(rawPhone) {
+    const digits = String(rawPhone || "").replace(/\D/g, "");
+    if (!digits) return [];
+
+    const variants = new Set([String(rawPhone).trim(), digits, `+${digits}`]);
+    if (digits.startsWith("91") && digits.length === 12) {
+        const local10 = digits.slice(2);
+        variants.add(local10);
+        variants.add(`+91${local10}`);
+        variants.add(`91${local10}`);
+    } else if (digits.length === 10) {
+        variants.add(`91${digits}`);
+        variants.add(`+91${digits}`);
+    }
+    return Array.from(variants).filter(Boolean);
+}
+
+/**
+ * Formats a Date into both readable ordinal form ("4th January 2027") and dot form ("04.01.2027") in IST.
+ */
+export function formatTrialDatesIST(date) {
+    const d = new Date(date);
+    const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+    }).formatToParts(d);
+
+    const dayNum = Number(parts.find((p) => p.type === "day")?.value || "1");
+    const monthName = parts.find((p) => p.type === "month")?.value || "";
+    const yearStr = parts.find((p) => p.type === "year")?.value || "";
+
+    const mod100 = dayNum % 100;
+    const suffix =
+        mod100 >= 11 && mod100 <= 13
+            ? "th"
+            : dayNum % 10 === 1
+            ? "st"
+            : dayNum % 10 === 2
+            ? "nd"
+            : dayNum % 10 === 3
+            ? "rd"
+            : "th";
+
+    const numericParts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+    }).format(d);
+
+    return {
+        startDateLong: `${dayNum}${suffix} ${monthName} ${yearStr}`,
+        startDateDot: numericParts.replace(/\//g, "."),
+    };
+}
+
+/**
+ * Extracts normalized fields from ChatMitra webhook payloads across `message.received` and `message.sent`.
+ */
+export function extractWebhookDetails(payload = {}) {
+    const data = payload.data && typeof payload.data === "object" ? payload.data : payload;
+    const event = String(payload.event || data.event || "").trim().toLowerCase();
+
+    const senderPhone =
+        data.from ||
+        data.recipient_mobile_number ||
+        data.contact?.wa_id ||
+        data.contact?.phone ||
+        payload.from ||
+        "";
+
+    const buttonObj = data.message?.button || data.button || {};
+    const interactiveReply =
+        data.message?.interactive?.button_reply ||
+        data.interactive?.button_reply ||
+        {};
+
+    const replyId = String(
+        data.replyId ||
+        buttonObj?.payload ||
+        interactiveReply?.id ||
+        ""
+    ).trim();
+
+    const buttonText = String(
+        (typeof data.button === "string" ? data.button : buttonObj?.text) ||
+        interactiveReply?.title ||
+        data.message?.text?.body ||
+        (typeof data.message?.text === "string" ? data.message.text : "") ||
+        data.text ||
+        ""
+    ).trim();
+
+    const contextMessageId = String(
+        data.context?.message_id ||
+        data.context?.id ||
+        data.message?.context?.id ||
+        ""
+    ).trim() || null;
+
+    const wamid = String(
+        data.wamid ||
+        data.message_id ||
+        data.id ||
+        ""
+    ).trim() || null;
+
+    return {
+        event,
+        senderPhone: String(senderPhone).trim(),
+        replyId,
+        buttonText,
+        contextMessageId,
+        wamid,
+    };
+}
+
+/**
+ * Maps inbound button payload / label text cleanly to a domain action.
+ */
+export function classifyTrialWebhookAction({ replyId = "", buttonText = "" }) {
+    const idNorm = replyId.trim().toLowerCase();
+    const labelNorm = buttonText.trim().toLowerCase();
+
+    // 1. Exact payload IDs (highest priority)
+    if (
+        idNorm === "invite_friends_relatives_2027" ||
+        labelNorm.includes("invite friends")
+    ) {
+        return "INVITE_RELATIVES";
+    }
+
+    if (
+        idNorm === "restart_trial_yes" ||
+        idNorm === "yes_avail_trial" ||
+        idNorm.includes("14_days_free_yoga_2027_qr_0") ||
+        labelNorm.includes("want to avail") ||
+        labelNorm.includes("yes, i want to avail") ||
+        labelNorm === "yes, interested"
+    ) {
+        return "AVAIL_TRIAL";
+    }
+
+    if (
+        idNorm === "restart_trial_no" ||
+        idNorm.includes("14_days_free_yoga_2027_qr_1") ||
+        labelNorm.includes("not interested") ||
+        labelNorm === "no, thanks"
+    ) {
+        return "DECLINE";
+    }
+
+    return null;
+}
+
+/**
+ * Builds startDate (01:00 IST) and expiresAt (startDate + duration - 1 day at 21:00 IST).
+ */
+export function buildTrialWindowIST(trialStartDate, durationDays = 14) {
+    const start = new Date(trialStartDate);
+    // Normalize to IST calendar day at 01:00 IST + 21:00 IST expiry (matching auth.controller.js)
+    const istDateStr = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).format(start);
+
+    const startDate = new Date(`${istDateStr}T01:00:00+05:30`);
+    const expiryDateIST = new Date(startDate.getTime() + (durationDays - 1) * 24 * 60 * 60 * 1000);
+    const expDateStr = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).format(expiryDateIST);
+
+    const expiresAt = new Date(`${expDateStr}T21:00:00+05:30`);
+    return { startDate, expiresAt };
+}
+
+/**
+ * Finds the matching TrialRestartInvite (by wamid context first, else latest invite for user).
+ */
+async function findTargetInvite(db, userId, contextMessageId) {
+    if (contextMessageId) {
+        const byWamid = await db.trialRestartInvite.findFirst({
+            where: { wamid: contextMessageId, userId },
+        });
+        if (byWamid) return byWamid;
+    }
+
+    return db.trialRestartInvite.findFirst({
+        where: { userId, templateName: "14_days_free_yoga_2027" },
+        orderBy: { createdAt: "desc" },
+    });
+}
+
+/**
+ * Main webhook processor for ChatMitra `message.sent` and `message.received` events.
+ */
+export async function processChatMitraWebhookEvent(
+    payload,
+    {
+        db = prisma,
+        sendAcceptedFn = sendTrial2027AcceptedMessage,
+        sendReferralShareFn = sendTrial2027ReferralShareMessage,
+        baseUrl = process.env.CLASS_BASE_URL || "https://yogsaathi.com",
+    } = {}
+) {
+    const details = extractWebhookDetails(payload);
+    const normalizedBaseUrl = String(baseUrl).trim().replace(/\/+$/, "");
+
+    // Handle outbound `message.sent` so `wamid` gets bound to the invite if not returned synchronously
+    if (details.event === "message.sent") {
+        if (!details.wamid || !details.senderPhone) {
+            return { handled: false, reason: "missing_wamid_or_phone" };
+        }
+        const phoneVariants = normalizePhoneVariants(details.senderPhone);
+        const pendingInvite = await db.trialRestartInvite.findFirst({
+            where: {
+                phoneNumber: { in: phoneVariants },
+                wamid: null,
+            },
+            orderBy: { createdAt: "desc" },
+        });
+
+        if (pendingInvite) {
+            await db.trialRestartInvite.update({
+                where: { id: pendingInvite.id },
+                data: { wamid: details.wamid },
+            });
+            return { handled: true, action: "BOUND_WAMID", inviteId: pendingInvite.id };
+        }
+        return { handled: false, reason: "no_unbound_invite" };
+    }
+
+    if (details.event !== "message.received") {
+        return { handled: false, reason: `ignored_event:${details.event || "unknown"}` };
+    }
+
+    const action = classifyTrialWebhookAction(details);
+    if (!action) {
+        return { handled: false, reason: "unrecognized_reply" };
+    }
+
+    const phoneVariants = normalizePhoneVariants(details.senderPhone);
+    if (phoneVariants.length === 0) {
+        return { handled: false, reason: "missing_sender_phone" };
+    }
+
+    const user = await db.user.findFirst({
+        where: { phoneNumber: { in: phoneVariants } },
+        select: {
+            id: true,
+            name: true,
+            phoneNumber: true,
+            referralCode: true,
+            referralPoints: true,
+        },
+    });
+
+    if (!user) {
+        return { handled: false, reason: "user_not_found" };
+    }
+
+    const invite = await findTargetInvite(db, user.id, details.contextMessageId);
+
+    // ------------------------------------------------------------------
+    // 1. User clicked "Invite Friends & Relatives"
+    // ------------------------------------------------------------------
+    if (action === "INVITE_RELATIVES") {
+        const trialStart =
+            invite?.trialStartDate || new Date(`${DEFAULT_TRIAL_START_DATE}T01:00:00+05:30`);
+        const { startDateDot } = formatTrialDatesIST(trialStart);
+        const referralRegisterLink = `${normalizedBaseUrl}/auth/register?ref=${user.referralCode}`;
+
+        await sendReferralShareFn({
+            number: user.phoneNumber,
+            name: user.name || "Yogi",
+            startDateDot,
+            referralRegisterLink,
+        });
+
+        if (invite) {
+            await db.trialRestartInvite.update({
+                where: { id: invite.id },
+                data: {
+                    status: "SHARED",
+                    respondedAt: new Date(),
+                },
+            });
+        }
+
+        return { handled: true, action: "INVITE_RELATIVES", userId: user.id };
+    }
+
+    // ------------------------------------------------------------------
+    // 2. User declined -> record decline if pending invite exists, do nothing else
+    // ------------------------------------------------------------------
+    if (action === "DECLINE") {
+        if (invite && invite.status === "SENT") {
+            await db.trialRestartInvite.update({
+                where: { id: invite.id },
+                data: { status: "DECLINED", respondedAt: new Date() },
+            });
+        }
+        return { handled: true, action: "DECLINE", userId: user.id };
+    }
+
+    // ------------------------------------------------------------------
+    // 3. User clicked "Yes, I Want to Avail"
+    // ------------------------------------------------------------------
+    if (!invite) {
+        // Ensure we only restart trial if the user actually received our 14_days_free_yoga_2027 invite
+        return { handled: false, reason: "no_matching_invite_found", userId: user.id };
+    }
+
+    const freeTrialPlan = await db.plan.findFirst({
+        where: { isFreeTrial: true },
+        select: { id: true, duration: true },
+    });
+
+    if (!freeTrialPlan) {
+        throw new Error("Free trial plan not found in database");
+    }
+
+    const now = new Date();
+    const { startDate, expiresAt } = buildTrialWindowIST(
+        invite.trialStartDate,
+        freeTrialPlan.duration || 14
+    );
+
+    let subscriptionId = invite.subscriptionId;
+
+    // Idempotency: only create Subscription if this invite has not already created one
+    if (!subscriptionId) {
+        const existingPaidOrTrial = await db.subscription.findFirst({
+            where: {
+                userId: user.id,
+                status: "active",
+                expiresAt: { gte: startDate },
+            },
+            orderBy: { expiresAt: "desc" },
+            select: { id: true, plan: { select: { isFreeTrial: true } } },
+        });
+
+        if (existingPaidOrTrial && !existingPaidOrTrial.plan?.isFreeTrial) {
+            return {
+                handled: true,
+                action: "SKIPPED_ACTIVE_PAID_SUB",
+                userId: user.id,
+            };
+        }
+
+        if (existingPaidOrTrial) {
+            subscriptionId = existingPaidOrTrial.id;
+        } else {
+            const createdSub = await db.subscription.create({
+                data: {
+                    userId: user.id,
+                    planId: freeTrialPlan.id,
+                    startDate,
+                    baseDuration: freeTrialPlan.duration || 14,
+                    expiresAt,
+                    status: "active",
+                },
+                select: { id: true },
+            });
+            subscriptionId = createdSub.id;
+        }
+
+        await db.trialRestartInvite.update({
+            where: { id: invite.id },
+            data: {
+                status: "ACCEPTED",
+                subscriptionId,
+                respondedAt: now,
+            },
+        });
+    }
+
+    const { startDateLong, startDateDot } = formatTrialDatesIST(startDate);
+    const classJoinLink = `${normalizedBaseUrl}/class/join?ref=${user.referralCode}_${user.referralPoints}`;
+
+    await sendAcceptedFn({
+        number: user.phoneNumber,
+        name: user.name || "Yogi",
+        startDateLong,
+        startDateDot,
+        classJoinLink,
+    });
+
+    return {
+        handled: true,
+        action: "AVAIL_TRIAL",
+        userId: user.id,
+        subscriptionId,
+        startDate: startDate.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+    };
+}

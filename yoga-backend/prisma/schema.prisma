@@ -63,6 +63,7 @@ model User {
   subscription    Subscription[]
   blogs           Blog[]
   attendance     Attendance[]
+  trialRestartInvites TrialRestartInvite[]
 
   createdAt       DateTime    @default(now())
 
@@ -168,6 +169,24 @@ model ScheduledMessage {
   sent          Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+}
+
+model TrialRestartInvite {
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  phoneNumber    String
+  templateName   String    @default("14_days_free_yoga_2027")
+  wamid          String?   @unique
+  trialStartDate DateTime
+  status         String    @default("SENT") // SENT | ACCEPTED | DECLINED | SHARED
+  subscriptionId String?
+  respondedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([userId, templateName])
+  @@index([phoneNumber])
 }
 
 

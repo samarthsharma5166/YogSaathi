@@ -270,6 +270,17 @@ const templateName = [
     {
         name:"yoga_end_info_english",
         inputs:[]
+    },
+    {
+        name:"_14_days_free_yoga_2027",
+        inputs:[
+            {
+                label:"Date",
+                name:"date",
+                type:"date",
+                required:true
+            }
+        ]
     }
 ];
 

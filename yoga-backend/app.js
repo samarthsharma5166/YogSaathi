@@ -44,6 +44,7 @@ import yogaSessionRoutes from './routes/yogaSession.route.js';
 import yogaCareRoutes from './routes/yogaCare.route.js';
 import ashtangaRoutes from './routes/ashtanga.route.js';
 import certificateRoutes from './routes/certificate.route.js';
+import webhookRoutes from './routes/webhook.route.js';
 
 import { generateYogaInvoice } from './utils/generateInvoice.js';
 
@@ -91,6 +92,7 @@ app.use("/api/yoga-session", yogaSessionRoutes);
 app.use("/api/yogacare", yogaCareRoutes);
 app.use("/api/ashtanga", ashtangaRoutes);
 app.use("/api/certificate", certificateRoutes);
+app.use("/api/webhooks", webhookRoutes);
 
 
 app.post("/generateInvoice",async(req,res)=>{
