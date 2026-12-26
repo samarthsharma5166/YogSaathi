@@ -3,13 +3,14 @@ import { Outlet, useNavigate } from "react-router-dom";
 import Navbarr from "../components/Navbar";
 import Sidebar from "../Admin/Dashboardsidebar";
 import "./CSS/adminlayout.css";
-import { SlGrid, SlPeople, SlBookOpen, SlCalender, SlWallet, SlGraduation, SlMagnet, SlLink, SlClock, SlLogout } from "react-icons/sl";
+import { SlGrid, SlPeople, SlBookOpen, SlCalender, SlWallet, SlGraduation, SlMagnet, SlLink, SlClock, SlLogout, SlBan } from "react-icons/sl";
 import { MdOutlinePayment } from "react-icons/md";
 import { MdOutlineLocalOffer } from "react-icons/md";
 
 const menuItems = [
   { name: "Dashboard", icon: <SlGrid />, path: "admin-dashboard" },
   { name: "Manage Users", icon: <SlPeople />, path: "manage-user" },
+  { name: "Blocked Users", icon: <SlBan />, path: "blocked-users" },
   { name: "Manage Blog", icon: <SlBookOpen />, path: "create-blog" },
   { name: "Manage Plans", icon: <SlCalender />, path: "manage-Plans" },
   { name: "Manage Offers", icon: <MdOutlineLocalOffer />, path: "manage-offers" },

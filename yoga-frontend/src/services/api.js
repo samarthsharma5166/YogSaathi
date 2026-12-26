@@ -311,5 +311,18 @@ export const checkMilestoneCertificates = (phoneNumber) =>
 export const getCertificatePdfUrl = (phoneNumber, tier) =>
   `${import.meta.env.VITE_BACKEND_URL || "http://localhost:8000/api"}/certificate/download-pdf?phoneNumber=${encodeURIComponent(phoneNumber)}&tier=${encodeURIComponent(tier)}&v=3.0&_t=${Date.now()}`;
 
+// ✅ TRIAL INTEREST & BLOCKED USERS APIs
+export const getTrialInterestStatus = (token) =>
+  API.get(`/user/trial-interest?token=${encodeURIComponent(token)}`);
+
+export const submitTrialInterestPreference = (token, interested) =>
+  API.post("/user/trial-interest", { token, interested });
+
+export const getBlockedUsers = (search = "") =>
+  API.get(`/admin/blocked-users${search ? `?search=${encodeURIComponent(search)}` : ""}`);
+
+export const unblockUserMessages = (userId) =>
+  API.patch(`/admin/blocked-users/${userId}/unblock`);
+
 export default API;
 

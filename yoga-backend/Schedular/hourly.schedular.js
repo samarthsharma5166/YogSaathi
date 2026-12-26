@@ -633,6 +633,34 @@ function formatAttendance(records) {
     return attendanceMap;
 }
 
+/**
+ * Filters out lead/registrant recipients whose phone number belongs to a user with messagesBlock = true.
+ */
+async function filterOutBlockedByPhone(recipients) {
+    if (!recipients || recipients.length === 0) return recipients;
+    const blockedUsers = await prisma.user.findMany({
+        where: { messagesBlock: true },
+        select: { phoneNumber: true },
+    });
+    if (blockedUsers.length === 0) return recipients;
+
+    const blockedPhones = new Set();
+    for (const u of blockedUsers) {
+        if (!u.phoneNumber) continue;
+        const clean = String(u.phoneNumber).trim();
+        blockedPhones.add(clean);
+        blockedPhones.add(clean.replace(/^\+91/, ""));
+        if (/^\d{10}$/.test(clean)) blockedPhones.add(`+91${clean}`);
+    }
+
+    return recipients.filter((r) => {
+        const phone = String(r.phoneNumber || "").trim();
+        if (!phone) return false;
+        const noPrefix = phone.replace(/^\+91/, "");
+        return !blockedPhones.has(phone) && !blockedPhones.has(noPrefix);
+    });
+}
+
 export async function getUsers(message) {
     const now = new Date();
     const audience = message.targetAudience;
@@ -687,7 +715,8 @@ export async function getUsers(message) {
             if (startBound) where.createdAt.gte = startBound;
             if (endBound) where.createdAt.lte = endBound;
         }
-        return await prisma.lead.findMany({});
+        const leads = await prisma.lead.findMany({});
+        return filterOutBlockedByPhone(leads);
     }
 
     if (audience === "Dietician-Leads") {
@@ -698,16 +727,16 @@ export async function getUsers(message) {
             if (endBound) where.createdAt.lte = endBound;
         }
         const leads = await prisma.dieticianLead.findMany({ where });
-        return leads.map(lead => ({
+        return filterOutBlockedByPhone(leads.map(lead => ({
             id: lead.id,
             name: lead.name,
             phoneNumber: lead.mobile,
             email: null
-        }));
+        })));
     }
 
     if (audience === "ALL") {
-        const where = {};
+        const where = { messagesBlock: false };
         if (startBound || endBound) {
             where.createdAt = {};
             if (startBound) where.createdAt.gte = startBound;
@@ -717,7 +746,7 @@ export async function getUsers(message) {
     }
 
     if (audience === "ADMIN") {
-        return await prisma.user.findMany({ where: { role: "ADMIN" } });
+        return await prisma.user.findMany({ where: { role: "ADMIN", messagesBlock: false } });
     }
 
     if (audience === "Dietician-Registrants") {
@@ -730,12 +759,12 @@ export async function getUsers(message) {
         const registrations = await prisma.dieticianSessionRegistration.findMany({
             where
         });
-        return registrations.map(reg => ({
+        return filterOutBlockedByPhone(registrations.map(reg => ({
             id: reg.id,
             name: reg.name,
             phoneNumber: reg.phone,
             email: reg.email
-        }));
+        })));
     }
 
     if (audience === "Yoga-Session-Registrants") {
@@ -748,12 +777,12 @@ export async function getUsers(message) {
         const registrations = await prisma.yogaSessionRegistration.findMany({
             where
         });
-        return registrations.map(reg => ({
+        return filterOutBlockedByPhone(registrations.map(reg => ({
             id: reg.id,
             name: reg.name,
             phoneNumber: reg.phone,
             email: reg.email
-        }));
+        })));
     }
 
     if (audience === "Free-Trial-And-Dietician-Registrants") {
@@ -767,6 +796,7 @@ export async function getUsers(message) {
 
         const matchUsers = await prisma.user.findMany({
             where: {
+                messagesBlock: false,
                 OR: [
                     { phoneNumber: { in: phones } },
                     { phoneNumber: { in: cleanPhones } },
@@ -797,8 +827,11 @@ export async function getUsers(message) {
         }));
     }
 
-    // 2. Fetch with Subscriptions for Filtering
+    // 2. Fetch with Subscriptions for Filtering (exclude blocked users at DB level)
     const allUsers = await prisma.user.findMany({
+        where: {
+            messagesBlock: false,
+        },
         include: {
             subscription: {
                 orderBy: { expiresAt: 'desc' }, // Sort by expiration so the best record is on top
@@ -840,9 +873,9 @@ export async function getUsers(message) {
         switch (audience) {
             case "Active-Free-Trial":
                 if (startBound || endBound) {
-                    return !!activeTrialSub && isSubWithinFilter(activeTrialSub);
+                    return !!activeTrialSub && !activePaidSub && isSubWithinFilter(activeTrialSub);
                 }
-                return !!activeTrialSub;
+                return !!activeTrialSub && !activePaidSub;
 
             case "Inactive-Free-Trial":
                 // They have trials, but none are active or starting tomorrow, and they don't have a paid sub

@@ -99,7 +99,7 @@ export const getAllUsersAdmin = async (req, res) => {
       const hasTrial = user.subscription?.some(s => s.plan.isFreeTrial);
       const hasPaid = user.subscription?.some(s => !s.plan.isFreeTrial);
 
-      if (activeTrialSub) {
+      if (activeTrialSub && !activePaidSub) {
         categorized["Active-Free-Trial"].push(user);
       }
       if (hasTrial && !activeTrialSub && !activePaidSub) {
@@ -766,3 +766,108 @@ function getUniqueDates(records) {
   });
   return Array.from(dates).sort();
 }
+
+// =========================================================================
+// 🚫 BLOCKED USERS LIST & UNBLOCK MANAGEMENT
+// =========================================================================
+
+/**
+ * GET /api/admin/blocked-users
+ * Fast indexed query fetching only users with messagesBlock = true.
+ */
+export const getBlockedUsers = async (req, res) => {
+  try {
+    const search = String(req.query.search || "").trim();
+
+    const where = {
+      messagesBlock: true,
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search } },
+              { phoneNumber: { contains: search } },
+              { email: { contains: search } },
+            ],
+          }
+        : {}),
+    };
+
+    const blockedUsers = await prisma.user.findMany({
+      where,
+      orderBy: [{ messagesBlockedAt: "desc" }, { updatedAt: "desc" }],
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phoneNumber: true,
+        messagesBlock: true,
+        messagesBlockedAt: true,
+        createdAt: true,
+        subscription: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            id: true,
+            status: true,
+            startDate: true,
+            expiresAt: true,
+            plan: {
+              select: {
+                name: true,
+                isFreeTrial: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      total: blockedUsers.length,
+      users: blockedUsers,
+    });
+  } catch (error) {
+    console.error("Error fetching blocked users:", error);
+    return res.status(500).json({ error: "Failed to fetch blocked users" });
+  }
+};
+
+/**
+ * PATCH /api/admin/blocked-users/:userId/unblock
+ * Re-enables automated WhatsApp messages for a blocked user.
+ */
+export const unblockUserMessages = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!userId) {
+      return res.status(400).json({ error: "User ID is required" });
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        messagesBlock: false,
+        messagesBlockedAt: null,
+      },
+      select: {
+        id: true,
+        name: true,
+        phoneNumber: true,
+        messagesBlock: true,
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `${updated.name || "User"} has been unblocked from messaging restrictions.`,
+      user: updated,
+    });
+  } catch (error) {
+    console.error("Error unblocking user:", error);
+    if (error.code === "P2025") {
+      return res.status(404).json({ error: "User not found" });
+    }
+    return res.status(500).json({ error: "Failed to unblock user" });
+  }
+};

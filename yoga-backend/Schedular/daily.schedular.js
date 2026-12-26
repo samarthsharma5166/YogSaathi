@@ -1,4 +1,5 @@
 import { CronJob } from 'cron';
+import jwt from 'jsonwebtoken';
 import { prisma } from '../db/db.js';
 import {
     trial_expiry_notification,
@@ -11,7 +12,9 @@ import {
     yoga_end_info_english,
     yoga_end_template1_hindi,
     free_trial_attnedance_remiinder_english,
-    free_trial_attnedance_remiinder_hindi
+    free_trial_attnedance_remiinder_hindi,
+    trial_non_attendance_option_english,
+    trial_non_attendance_option_hindi
 } from '../utils/messages.js';
 import { differenceInCalendarDays } from 'date-fns';
 
@@ -39,7 +42,10 @@ export const dailyJob = new CronJob('0 9 * * *', async () => {
                     gte: targetDate,
                     lt: nextDay
                 },
-                status: "active"
+                status: "active",
+                user: {
+                    messagesBlock: false
+                }
             },
             include: {
                 user: true
@@ -91,6 +97,9 @@ export const freeTrialOfferJob = new CronJob('0 10 * * *', async () => {
                 expiresAt: { gte: now },
                 plan: {
                     isFreeTrial: true,
+                },
+                user: {
+                    messagesBlock: false,
                 },
             },
             include: {
@@ -168,6 +177,9 @@ export const freeTrialOfferHindiJob = new CronJob('0 11 * * *', async () => {
                 plan: {
                     isFreeTrial: true,
                 },
+                user: {
+                    messagesBlock: false,
+                },
             },
             include: {
                 user: true,
@@ -218,6 +230,9 @@ export const trialExpiryNotificationJob = new CronJob('0 17 * * *', async () => 
                 expiresAt: { gte: now },
                 plan: {
                     isFreeTrial: true,
+                },
+                user: {
+                    messagesBlock: false,
                 },
             },
             include: {
@@ -305,6 +320,9 @@ export async function processSubscriptionExpiryReminders(sendTemplateFn, jobName
                 expiresAt: { gte: now },
                 plan: {
                     isFreeTrial: false,
+                },
+                user: {
+                    messagesBlock: false,
                 },
             },
             include: {
@@ -395,6 +413,7 @@ export async function processFreeTrialEndReminders(templateFn, targetDays, jobNa
                     isFreeTrial: true,
                 },
                 user: {
+                    messagesBlock: false,
                     subscription: {
                         none: {
                             status: "active",
@@ -551,6 +570,7 @@ export async function findZeroAttendanceFreeTrialUsers({
             user: {
                 phoneNumber: { not: "" },
                 role: { not: "ADMIN" },
+                messagesBlock: false,
                 subscription: {
                     none: {
                         status: "active",
@@ -600,13 +620,37 @@ export async function findZeroAttendanceFreeTrialUsers({
 }
 
 /**
+ * Signs a non-expiring JWT containing userId for trial non-attendance preference links.
+ */
+export function createTrialInterestToken(userId, secret = process.env.JWT_SECRET) {
+    if (!secret) {
+        throw new Error("JWT_SECRET is required to generate trial interest link");
+    }
+    return jwt.sign({ userId, purpose: "trial_interest_preference" }, secret);
+}
+
+/**
+ * Generates the user-facing YogSaathi interest form URL for a given userId.
+ */
+export function createTrialInterestLink(
+    userId,
+    secret = process.env.JWT_SECRET,
+    baseUrl = process.env.CLASS_BASE_URL || "http://yogsaathi.com"
+) {
+    const token = createTrialInterestToken(userId, secret);
+    const normalizedBaseUrl = String(baseUrl || "http://yogsaathi.com").trim().replace(/\/+$/, "");
+    return `${normalizedBaseUrl}/instrested?token=${encodeURIComponent(token)}`;
+}
+
+/**
  * Sends a WhatsApp attendance reminder template in bounded concurrent batches to active free
- * trial users on Day 5 (startDate + 4 days) who have 0 recorded attendances.
+ * trial users with 0 recorded attendances from startDate.
  */
 export async function processFreeTrialZeroAttendanceReminders({
     sendTemplateFn,
     jobName,
     daysOffset = 4,
+    buildArgs = (_user, cleanPhone, displayName) => [cleanPhone, displayName],
     db = prisma,
     now = new Date(),
     batchSize = 5,
@@ -634,7 +678,8 @@ export async function processFreeTrialZeroAttendanceReminders({
                         return { skipped: true };
                     }
                     const displayName = String(user.name || "").trim() || "Member";
-                    await sendTemplateFn(cleanPhone, displayName);
+                    const args = buildArgs(user, cleanPhone, displayName);
+                    await sendTemplateFn(...args);
                     return { skipped: false, phone: cleanPhone };
                 })
             );
@@ -706,6 +751,66 @@ export const freeTrialAttendanceReminderHindiJob = CronJob.from({
             });
         } catch (err) {
             console.error("[freeTrialAttendanceReminderHindiJob] Top-level cron error:", err);
+        }
+    },
+    start: false,
+    timeZone: "Asia/Kolkata",
+});
+
+// =========================================================================
+// 📌 TRIAL NON-ATTENDANCE OPTION (Day 8 = startDate + 7 Days)
+// 11:00 AM IST -> trial_non_attendance_option_english
+// 11:30 AM IST -> trial_non_attendance_option_hindi
+// =========================================================================
+
+/**
+ * 11:00 AM IST (11:00) -> trial_non_attendance_option_english
+ * Sent on startDate + 7 days to active free trial users with 0 attendance,
+ * including a non-expiring JWT link to capture opt-in / opt-out preference.
+ */
+export const trialNonAttendanceOptionEnglishJob = CronJob.from({
+    cronTime: '0 11 * * *',
+    onTick: async () => {
+        try {
+            await processFreeTrialZeroAttendanceReminders({
+                sendTemplateFn: trial_non_attendance_option_english,
+                jobName: "trialNonAttendanceOptionEnglishJob",
+                daysOffset: 7,
+                buildArgs: (user, cleanPhone, displayName) => [
+                    cleanPhone,
+                    displayName,
+                    createTrialInterestLink(user.id),
+                ],
+            });
+        } catch (err) {
+            console.error("[trialNonAttendanceOptionEnglishJob] Top-level cron error:", err);
+        }
+    },
+    start: false,
+    timeZone: "Asia/Kolkata",
+});
+
+/**
+ * 11:30 AM IST (11:30) -> trial_non_attendance_option_hindi
+ * Sent on startDate + 7 days to active free trial users with 0 attendance,
+ * including a non-expiring JWT link to capture opt-in / opt-out preference.
+ */
+export const trialNonAttendanceOptionHindiJob = CronJob.from({
+    cronTime: '30 11 * * *',
+    onTick: async () => {
+        try {
+            await processFreeTrialZeroAttendanceReminders({
+                sendTemplateFn: trial_non_attendance_option_hindi,
+                jobName: "trialNonAttendanceOptionHindiJob",
+                daysOffset: 7,
+                buildArgs: (user, cleanPhone, displayName) => [
+                    cleanPhone,
+                    displayName,
+                    createTrialInterestLink(user.id),
+                ],
+            });
+        } catch (err) {
+            console.error("[trialNonAttendanceOptionHindiJob] Top-level cron error:", err);
         }
     },
     start: false,

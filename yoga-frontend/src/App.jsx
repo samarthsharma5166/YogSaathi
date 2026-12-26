@@ -38,6 +38,7 @@ import YogaCareSmallGroups from "./pages/YogaCareSmallGroups.jsx";
 import YogaCarePricing from "./pages/YogaCarePricing.jsx";
 import Ashtanga from "./pages/Ashtanga.jsx";
 import CertificatePage from "./pages/CertificatePage.jsx";
+import TrialInterestPage from "./pages/TrialInterestPage.jsx";
 
 
 // Admin Pages
@@ -79,6 +80,7 @@ import ManageYogaSession from "./Admin/ManageYogaSession.jsx";
 import YogaSessionLeads from "./Admin/YogaSessionLeads.jsx";
 import ManageYogaCare from "./Admin/ManageYogaCare.jsx";
 import ManageAshtanga from "./Admin/ManageAshtanga.jsx";
+import BlockedUsers from "./Admin/BlockedUsers.jsx";
 import WhatsAppButton from "./components/WhatsAppButton.jsx";
 
 
@@ -124,6 +126,8 @@ function AppContent() {
           <Route path="/ashtanga/pricing" element={<Ashtanga />} />
           <Route path="/certificate" element={<CertificatePage />} />
           <Route path="/certificates" element={<CertificatePage />} />
+          <Route path="/instrested" element={<TrialInterestPage />} />
+          <Route path="/interested" element={<TrialInterestPage />} />
 
           <Route path="/mainslider" element={<Mainslider />} />
           <Route path="/returnrefund" element={<RefundPolicy />} />
@@ -146,6 +150,7 @@ function AppContent() {
             <Route path="managePayment" element={<ManagePayments />} />
             <Route path="refferal" element={<Refferal />} />
             <Route path="manage-user" element={<Manageuser />} />
+            <Route path="blocked-users" element={<BlockedUsers />} />
             <Route path="manage-plans" element={<ManagePlans />} />
             <Route path="manage-offers" element={<ManageOffers />} />
             <Route path="user/:id" element={<UserPage />} />

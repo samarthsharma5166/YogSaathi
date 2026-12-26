@@ -25,7 +25,9 @@ import {
   yogaEndInfoEnglishJob,
   yoga_end_template1_hindi_job,
   freeTrialAttendanceReminderEnglishJob,
-  freeTrialAttendanceReminderHindiJob
+  freeTrialAttendanceReminderHindiJob,
+  trialNonAttendanceOptionEnglishJob,
+  trialNonAttendanceOptionHindiJob
 } from './Schedular/daily.schedular.js';
 import { weeklyAttendanceJob } from './Schedular/weekly.schedular.js';
 import yogaClassRoute from './routes/yogaClass.routes.js';
@@ -137,6 +139,8 @@ yogaEndInfoEnglishJob.start();
 yoga_end_template1_hindi_job.start();
 freeTrialAttendanceReminderEnglishJob.start();
 freeTrialAttendanceReminderHindiJob.start();
+trialNonAttendanceOptionEnglishJob.start();
+trialNonAttendanceOptionHindiJob.start();
 
 // ✅ Start server
 

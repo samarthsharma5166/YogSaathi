@@ -12,6 +12,9 @@ export async function sendWeeklyAttendanceReport() {
 
         // 1. Fetch active users and their active subscription (Removed invalid phoneNumber: { not: null } which caused PrismaClientValidationError)
         const allUsers = await prisma.user.findMany({
+            where: {
+                messagesBlock: false,
+            },
             include: {
                 subscription: {
                     where: {
