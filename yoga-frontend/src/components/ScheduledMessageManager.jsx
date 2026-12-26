@@ -278,6 +278,7 @@ const TARGET_AUDIENCE_OPTIONS = [
     { value: "Inactive-Free-Trial", label: "Inactive Free Trial User", group: "Free Trial", badgeColor: "bg-teal-100 text-teal-800 border-teal-300" },
     { value: "Active-Subscribers", label: "Active Subscribers", group: "Subscribers", badgeColor: "bg-blue-100 text-blue-800 border-blue-300" },
     { value: "Inactive-Subscribers", label: "Inactive Subscribers", group: "Subscribers", badgeColor: "bg-indigo-100 text-indigo-800 border-indigo-300" },
+    { value: "Blocked-Users", label: "Blocked Users", group: "Opted Out", badgeColor: "bg-red-100 text-red-800 border-red-300" },
     { value: "Active-Trial-And-Subscribers", label: "Active Free Trial & Active Subscribers", group: "Combined", badgeColor: "bg-purple-100 text-purple-800 border-purple-300" },
     { value: "Free-Trial-And-Dietician-Registrants", label: "Free Trial & Dietician Registrants", group: "Combined", badgeColor: "bg-cyan-100 text-cyan-800 border-cyan-300" },
     { value: "Dietician-Registrants", label: "Dietician Session Registrants", group: "Registrations", badgeColor: "bg-violet-100 text-violet-800 border-violet-300" },
@@ -532,7 +533,7 @@ export default function ScheduledMessageManager() {
     const selectAllAudiences = () => {
         setFormData(prev => ({
             ...prev,
-            selectedAudiences: TARGET_AUDIENCE_OPTIONS.map(a => a.value)
+            selectedAudiences: TARGET_AUDIENCE_OPTIONS.filter(a => a.value !== "Blocked-Users").map(a => a.value)
         }));
     };
 

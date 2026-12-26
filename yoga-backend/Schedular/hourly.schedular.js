@@ -735,6 +735,16 @@ export async function getUsers(message) {
         })));
     }
 
+    if (audience === "Blocked-Users") {
+        const where = { messagesBlock: true };
+        if (startBound || endBound) {
+            where.createdAt = {};
+            if (startBound) where.createdAt.gte = startBound;
+            if (endBound) where.createdAt.lte = endBound;
+        }
+        return await prisma.user.findMany({ where });
+    }
+
     if (audience === "ALL") {
         const where = { messagesBlock: false };
         if (startBound || endBound) {
