@@ -84,8 +84,16 @@ export function formatTrialDatesIST(date) {
         year: "numeric",
     }).format(d);
 
+    const startDateLongHindi = new Intl.DateTimeFormat("hi-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+    }).format(d);
+
     return {
         startDateLong: `${dayNum}${suffix} ${monthName} ${yearStr}`,
+        startDateLongHindi,
         startDateDot: numericParts.replace(/\//g, "."),
     };
 }
@@ -152,36 +160,46 @@ export function extractWebhookDetails(payload = {}) {
 }
 
 /**
- * Maps inbound button payload / label text cleanly to a domain action.
+ * Maps inbound button payload / label text cleanly to a domain action (English & Hindi).
  */
 export function classifyTrialWebhookAction({ replyId = "", buttonText = "" }) {
     const idNorm = replyId.trim().toLowerCase();
     const labelNorm = buttonText.trim().toLowerCase();
 
-    // 1. Exact payload IDs (highest priority)
+    // 1. Invite Friends & Relatives (English + Hindi)
     if (
         idNorm === "invite_friends_relatives_2027" ||
-        labelNorm.includes("invite friends")
+        idNorm === "invite_friends_relatives_2027_hi" ||
+        labelNorm.includes("invite friends") ||
+        labelNorm.includes("आमंत्रित करें") ||
+        labelNorm.includes("मित्रों और रिश्तेदारों")
     ) {
         return "INVITE_RELATIVES";
     }
 
+    // 2. Accept / Confirm Trial (English + Hindi)
     if (
         idNorm === "restart_trial_yes" ||
         idNorm === "yes_avail_trial" ||
         idNorm.includes("14_days_free_yoga_2027_qr_0") ||
+        idNorm.includes("14_days_free_yoga_2027_hindi_qr_0") ||
         labelNorm.includes("want to avail") ||
         labelNorm.includes("yes, i want to avail") ||
-        labelNorm === "yes, interested"
+        labelNorm === "yes, interested" ||
+        labelNorm.includes("ट्रायल की पुष्टि करें") ||
+        labelNorm.includes("पुष्टि करें")
     ) {
         return "AVAIL_TRIAL";
     }
 
+    // 3. Decline (English + Hindi)
     if (
         idNorm === "restart_trial_no" ||
         idNorm.includes("14_days_free_yoga_2027_qr_1") ||
+        idNorm.includes("14_days_free_yoga_2027_hindi_qr_1") ||
         labelNorm.includes("not interested") ||
-        labelNorm === "no, thanks"
+        labelNorm === "no, thanks" ||
+        labelNorm.includes("जारी नहीं रखना चाहते")
     ) {
         return "DECLINE";
     }
@@ -227,9 +245,23 @@ async function findTargetInvite(db, userId, contextMessageId) {
     }
 
     return db.trialRestartInvite.findFirst({
-        where: { userId, templateName: "14_days_free_yoga_2027" },
+        where: {
+            userId,
+            templateName: { in: ["14_days_free_yoga_2027", "14_days_free_yoga_2027_hindi"] },
+        },
         orderBy: { createdAt: "desc" },
     });
+}
+
+/**
+ * Determines whether the response should be sent in Hindi or English.
+ */
+function resolveReplyLanguage(invite, details) {
+    if (invite?.templateName === "14_days_free_yoga_2027_hindi") return "hi";
+    if (String(details.replyId || "").toLowerCase().includes("_hi")) return "hi";
+    if (String(details.replyId || "").toLowerCase().includes("hindi")) return "hi";
+    if (/[\u0900-\u097F]/.test(String(details.buttonText || ""))) return "hi";
+    return "en";
 }
 
 /**
@@ -302,6 +334,7 @@ export async function processChatMitraWebhookEvent(
     }
 
     const invite = await findTargetInvite(db, user.id, details.contextMessageId);
+    const language = resolveReplyLanguage(invite, details);
 
     // ------------------------------------------------------------------
     // 1. User clicked "Invite Friends & Relatives"
@@ -319,6 +352,7 @@ export async function processChatMitraWebhookEvent(
             name: user.name || "Yogi",
             startDateDot,
             referralRegisterLink,
+            language,
         });
 
         if (invite) {
@@ -331,7 +365,7 @@ export async function processChatMitraWebhookEvent(
             });
         }
 
-        return { handled: true, action: "INVITE_RELATIVES", userId: user.id };
+        return { handled: true, action: "INVITE_RELATIVES", language, userId: user.id };
     }
 
     // ------------------------------------------------------------------
@@ -419,20 +453,23 @@ export async function processChatMitraWebhookEvent(
         });
     }
 
-    const { startDateLong, startDateDot } = formatTrialDatesIST(startDate);
+    const { startDateLong, startDateLongHindi, startDateDot } = formatTrialDatesIST(startDate);
     const classJoinLink = `${normalizedBaseUrl}/class/join?ref=${user.referralCode}_${user.referralPoints}`;
 
     await sendAcceptedFn({
         number: user.phoneNumber,
         name: user.name || "Yogi",
         startDateLong,
+        startDateLongHindi,
         startDateDot,
         classJoinLink,
+        language,
     });
 
     return {
         handled: true,
         action: "AVAIL_TRIAL",
+        language,
         userId: user.id,
         subscriptionId,
         startDate: startDate.toISOString(),

@@ -29,8 +29,9 @@ test("normalizePhoneVariants matches 10-digit, 91-prefix, and +91 formats", () =
 });
 
 test("formatTrialDatesIST formats ordinal long date and dd.MM.yyyy dot date in IST", () => {
-    const { startDateLong, startDateDot } = formatTrialDatesIST(new Date("2027-01-04T01:00:00+05:30"));
+    const { startDateLong, startDateLongHindi, startDateDot } = formatTrialDatesIST(new Date("2027-01-04T01:00:00+05:30"));
     assert.equal(startDateLong, "4th January 2027");
+    assert.equal(startDateLongHindi, "4 जनवरी 2027");
     assert.equal(startDateDot, "04.01.2027");
 
     assert.equal(formatTrialDatesIST(new Date("2027-01-01T01:00:00+05:30")).startDateLong, "1st January 2027");
@@ -45,13 +46,112 @@ test("buildTrialWindowIST calculates 14-day IST trial bounds from startDate", ()
     assert.equal(expiresAt.toISOString(), new Date("2027-01-17T21:00:00+05:30").toISOString());
 });
 
-test("classifyTrialWebhookAction maps template buttons accurately", () => {
+test("classifyTrialWebhookAction maps English and Hindi template buttons accurately", () => {
     assert.equal(classifyTrialWebhookAction({ buttonText: "Yes, I Want to Avail" }), "AVAIL_TRIAL");
     assert.equal(classifyTrialWebhookAction({ replyId: "14_days_free_yoga_2027_qr_0" }), "AVAIL_TRIAL");
     assert.equal(classifyTrialWebhookAction({ buttonText: "Invite Friends & Relatives" }), "INVITE_RELATIVES");
     assert.equal(classifyTrialWebhookAction({ replyId: "INVITE_FRIENDS_RELATIVES_2027", buttonText: "Invite Friends" }), "INVITE_RELATIVES");
     assert.equal(classifyTrialWebhookAction({ buttonText: "Not Interested" }), "DECLINE");
+
+    assert.equal(classifyTrialWebhookAction({ buttonText: "ट्रायल की पुष्टि करें" }), "AVAIL_TRIAL");
+    assert.equal(classifyTrialWebhookAction({ replyId: "14_days_free_yoga_2027_hindi_qr_0" }), "AVAIL_TRIAL");
+    assert.equal(classifyTrialWebhookAction({ buttonText: "आगे जारी नहीं रखना चाहते" }), "DECLINE");
+    assert.equal(classifyTrialWebhookAction({ buttonText: "मित्रों और रिश्तेदारों को आमंत्रित करें" }), "INVITE_RELATIVES");
+    assert.equal(classifyTrialWebhookAction({ replyId: "INVITE_FRIENDS_RELATIVES_2027_HI", buttonText: "आमंत्रित करें" }), "INVITE_RELATIVES");
+
     assert.equal(classifyTrialWebhookAction({ buttonText: "Hello how are you?" }), null);
+});
+
+test("processChatMitraWebhookEvent handles Hindi template confirmations and referral sharing", async () => {
+    const state = {
+        user: {
+            id: "user-hi-1",
+            name: "Ram",
+            phoneNumber: "9811122233",
+            role: "USER",
+            referralCode: "ram-998877",
+            referralPoints: 1,
+        },
+        invite: {
+            id: "inv-hi-1",
+            userId: "user-hi-1",
+            phoneNumber: "9811122233",
+            templateName: "14_days_free_yoga_2027_hindi",
+            wamid: "wamid.hi.1",
+            trialStartDate: new Date("2027-01-04T01:00:00+05:30"),
+            status: "SENT",
+            subscriptionId: null,
+        },
+        createdSubs: [],
+        acceptedMsgs: [],
+        referralMsgs: [],
+    };
+
+    const mockDb = {
+        user: { findFirst: async () => state.user },
+        plan: { findFirst: async () => ({ id: "plan-trial", duration: 14 }) },
+        trialRestartInvite: {
+            findFirst: async () => state.invite,
+            update: async ({ data }) => {
+                state.invite = { ...state.invite, ...data };
+                return state.invite;
+            },
+        },
+        subscription: {
+            findFirst: async () => null,
+            create: async ({ data }) => {
+                const sub = { id: "sub-hi-1", ...data };
+                state.createdSubs.push(sub);
+                return sub;
+            },
+        },
+    };
+
+    const availRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "919811122233",
+            context: { message_id: "wamid.hi.1" },
+            message: { button: { text: "ट्रायल की पुष्टि करें" } },
+        },
+        {
+            db: mockDb,
+            sendAcceptedFn: async (msg) => state.acceptedMsgs.push(msg),
+            baseUrl: "https://yogsaathi.com",
+        }
+    );
+
+    assert.equal(availRes.action, "AVAIL_TRIAL");
+    assert.equal(availRes.language, "hi");
+    assert.equal(state.createdSubs.length, 1);
+    assert.equal(state.acceptedMsgs[0].language, "hi");
+    assert.equal(state.acceptedMsgs[0].startDateLongHindi, "4 जनवरी 2027");
+    assert.equal(state.acceptedMsgs[0].startDateDot, "04.01.2027");
+
+    const shareRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "919811122233",
+            message: {
+                interactive: {
+                    button_reply: { id: "INVITE_FRIENDS_RELATIVES_2027_HI", title: "आमंत्रित करें" },
+                },
+            },
+        },
+        {
+            db: mockDb,
+            sendReferralShareFn: async (msg) => state.referralMsgs.push(msg),
+            baseUrl: "https://yogsaathi.com",
+        }
+    );
+
+    assert.equal(shareRes.action, "INVITE_RELATIVES");
+    assert.equal(shareRes.language, "hi");
+    assert.equal(state.referralMsgs[0].language, "hi");
+    assert.equal(
+        state.referralMsgs[0].referralRegisterLink,
+        "https://yogsaathi.com/auth/register?ref=ram-998877&refferal_count=1&name=Ram"
+    );
 });
 
 test("processChatMitraWebhookEvent binds wamid, activates 14-day trial once, and shares referral link", async () => {

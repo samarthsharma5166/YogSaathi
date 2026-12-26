@@ -3451,18 +3451,22 @@ export const sendChatMitraInteractiveButton = (number, name, bodyText, buttonId,
 };
 
 /**
- * Message 1: Sent immediately after user clicks "Yes, I Want to Avail" on 14_days_free_yoga_2027.
- * Uses approved template if CHATMITRA_TRIAL_CONFIRMED_TEMPLATE is set, otherwise sends an
- * interactive quick-reply button (with plain-text fallback).
+ * Message 1: Sent immediately after user clicks Yes on 14_days_free_yoga_2027 (English or Hindi).
  */
 export const sendTrial2027AcceptedMessage = async ({
     number,
     name,
     startDateLong,
+    startDateLongHindi,
     startDateDot,
     classJoinLink,
+    language = "en",
 }) => {
-    const customTemplate = process.env.CHATMITRA_TRIAL_CONFIRMED_TEMPLATE?.trim();
+    const isHindi = language === "hi";
+    const customTemplate = isHindi
+        ? process.env.CHATMITRA_TRIAL_CONFIRMED_TEMPLATE_HI?.trim()
+        : process.env.CHATMITRA_TRIAL_CONFIRMED_TEMPLATE?.trim();
+
     if (customTemplate) {
         return postChatMitraMessage({
             recipient_mobile_number: number,
@@ -3471,7 +3475,7 @@ export const sendTrial2027AcceptedMessage = async ({
                     kind: "template",
                     template: {
                         name: customTemplate,
-                        language: "en",
+                        language: isHindi ? "hi" : "en",
                         components: [
                             {
                                 type: "body",
@@ -3488,31 +3492,51 @@ export const sendTrial2027AcceptedMessage = async ({
         });
     }
 
-    const bodyText = [
-        `Dear ${name},`,
-        `🙏 Thank you for choosing YogSaathi's 14 Days FREE Yoga Trial!`,
-        `✨ WELCOME 2027 WITH YOGA!`,
-        `📅 Your Yoga starts on ${startDateLong}.`,
-        `⏰ Class Schedule (IST)`,
-        `🌅 Morning: 5:00 AM / 6:00 AM / 7:00 AM / 8:30 AM`,
-        `🌆 Evening: 5:30 PM / 6:30 PM / 7:30 PM`,
-        `🔗 Your FREE Yoga Class Link:`,
-        `${classJoinLink}`,
-        `👉 Join class (any time slot) by clicking the above link at the scheduled time, starting ${startDateDot}.`,
-        ``,
-        `👨‍👩‍👧‍👦 Invite your friends and relatives to join Free Yoga - Click the button below.`,
-        `Warm Regards,`,
-        `Team YogSaathi`,
-    ].join("\n");
+    const bodyText = isHindi
+        ? [
+            `प्रिय ${name},`,
+            `🙏 YogSaathi के 14 दिनों के निःशुल्क योग ट्रायल को चुनने के लिए धन्यवाद!`,
+            `✨ योग के साथ करें 2027 का स्वागत!`,
+            `📅 आपका निःशुल्क योग ${startDateLongHindi || startDateLong} से शुरू हो रहा है।`,
+            `⏰ कक्षाओं का समय (IST)`,
+            `🌅 सुबह: 5:00 / 6:00 / 7:00 / 8:30 बजे`,
+            `🌆 शाम: 5:30 / 6:30 / 7:30 बजे`,
+            `🔗 आपकी निःशुल्क योग कक्षा का लिंक:`,
+            `${classJoinLink}`,
+            `👉 दिनांक ${startDateDot} से निर्धारित समय पर ऊपर दिए गए लिंक पर क्लिक करके अपनी सुविधानुसार किसी भी समय की कक्षा में शामिल हों।`,
+            ``,
+            `👨‍👩‍👧‍👦 अपने मित्रों और रिश्तेदारों को भी निःशुल्क योग से जुड़ने के लिए नीचे दिए गए बटन पर क्लिक करें।`,
+            `सादर,`,
+            `टीम योगसाथी`,
+        ].join("\n")
+        : [
+            `Dear ${name},`,
+            `🙏 Thank you for choosing YogSaathi's 14 Days FREE Yoga Trial!`,
+            `✨ WELCOME 2027 WITH YOGA!`,
+            `📅 Your Yoga starts on ${startDateLong}.`,
+            `⏰ Class Schedule (IST)`,
+            `🌅 Morning: 5:00 AM / 6:00 AM / 7:00 AM / 8:30 AM`,
+            `🌆 Evening: 5:30 PM / 6:30 PM / 7:30 PM`,
+            `🔗 Your FREE Yoga Class Link:`,
+            `${classJoinLink}`,
+            `👉 Join class (any time slot) by clicking the above link at the scheduled time, starting ${startDateDot}.`,
+            ``,
+            `👨‍👩‍👧‍👦 Invite your friends and relatives to join Free Yoga - Click the button below.`,
+            `Warm Regards,`,
+            `Team YogSaathi`,
+        ].join("\n");
+
+    const buttonId = isHindi ? "INVITE_FRIENDS_RELATIVES_2027_HI" : "INVITE_FRIENDS_RELATIVES_2027";
+    // Meta enforces a strict 20-char limit on raw interactive quick-reply button titles
+    const buttonTitle = isHindi ? "आमंत्रित करें" : "Invite Friends";
 
     try {
-        // Meta enforces a strict 20-char limit on raw interactive button titles
         return await sendChatMitraInteractiveButton(
             number,
             name,
             bodyText,
-            "INVITE_FRIENDS_RELATIVES_2027",
-            "Invite Friends"
+            buttonId,
+            buttonTitle
         );
     } catch (interactiveErr) {
         console.warn("[ChatMitra] Interactive button failed, falling back to text:", interactiveErr?.response?.data || interactiveErr.message);
@@ -3521,31 +3545,87 @@ export const sendTrial2027AcceptedMessage = async ({
 };
 
 /**
- * Message 2: Sent after user clicks "Invite Friends & Relatives" / "Invite Friends".
- * Shares ready-to-forward referral message with the user's unique registration referral link.
+ * Message 2: Sent after user clicks Invite Friends & Relatives (English or Hindi).
  */
 export const sendTrial2027ReferralShareMessage = ({
     number,
     name,
     startDateDot,
     referralRegisterLink,
+    language = "en",
 }) => {
-    const shareText = [
-        `Pl forward this message to people/ groups to join free yoga`,
-        ``,
-        `🙏 I have joined YogSaathi's 14 Days FREE Yoga Trial starting from ${startDateDot}.`,
-        `Why don't you join too?`,
-        ``,
-        `🧘 YogSaathi offers:`,
-        `✅ 7 Live Yoga Classes daily (5 AM to 7:30 PM)`,
-        `✅ A New Topic every day`,
-        `👩‍🏫 3 Experienced Yoga Trainers`,
-        `🎓 Founded by an IIT Graduate with 38 years of Corporate Experience`,
-        ``,
-        `✨ Let's welcome 2027 with Yoga!`,
-        `👇 Click below to register for 14 Days FREE Yoga Trial:`,
-        `${referralRegisterLink}`,
-    ].join("\n");
+    const shareText = language === "hi"
+        ? [
+            `निःशुल्क योग से जुड़ने के लिए कृपया इस संदेश को अपने परिचितों एवं ग्रुप्स में फॉरवर्ड करें।`,
+            ``,
+            `🙏 मैंने ${startDateDot} से शुरू होने वाले YogSaathi के 14 दिनों के निःशुल्क योग ट्रायल में रजिस्ट्रेशन किया है।`,
+            `आप भी क्यों नहीं जुड़ते?`,
+            ``,
+            `🧘 YogSaathi की विशेषताएँ:`,
+            `✅ प्रतिदिन 7 लाइव योग कक्षाएँ (सुबह 5 बजे से शाम 7:30 बजे तक)`,
+            `✅ हर दिन एक नया विषय`,
+            `👩‍🏫 3 अनुभवी योग प्रशिक्षक`,
+            `🎓 38 वर्षों के कॉर्पोरेट अनुभव वाले IIT स्नातक द्वारा स्थापित`,
+            ``,
+            `✨ आइए, योग के साथ 2027 का स्वागत करें!`,
+            `👇 निःशुल्क योग के रजिस्ट्रेशन करने हेतु नीचे दिए गए लिंक पर क्लिक करें:`,
+            `${referralRegisterLink}`,
+        ].join("\n")
+        : [
+            `Pl forward this message to people/ groups to join free yoga`,
+            ``,
+            `🙏 I have joined YogSaathi's 14 Days FREE Yoga Trial starting from ${startDateDot}.`,
+            `Why don't you join too?`,
+            ``,
+            `🧘 YogSaathi offers:`,
+            `✅ 7 Live Yoga Classes daily (5 AM to 7:30 PM)`,
+            `✅ A New Topic every day`,
+            `👩‍🏫 3 Experienced Yoga Trainers`,
+            `🎓 Founded by an IIT Graduate with 38 years of Corporate Experience`,
+            ``,
+            `✨ Let's welcome 2027 with Yoga!`,
+            `👇 Click below to register for 14 Days FREE Yoga Trial:`,
+            `${referralRegisterLink}`,
+        ].join("\n");
 
     return sendChatMitraRawText(number, name, shareText);
+};
+
+
+export const _14_days_free_yoga_2027_hindi = (number, name) => {
+    return postChatMitraMessage({
+        recipient_mobile_number: number,
+        messages: [
+            {
+                kind: "template",
+                template: {
+                    name: "14_days_free_yoga_2027_hindi",
+                    language: "hi",
+                    components: [
+                        {
+                            type: "header",
+                            parameters: [
+                                {
+                                    type: "image",
+                                    image: {
+                                        link: "https://cdn.chatmitra.com/images/logo%20YogSaathi_1774509874462.png"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            type: "body",
+                            parameters: [
+                                {
+                                    type: "text",
+                                    text: name
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        ],
+        customer_name: name
+    });
 };
