@@ -291,6 +291,7 @@ export async function processChatMitraWebhookEvent(
             id: true,
             name: true,
             phoneNumber: true,
+            role: true,
             referralCode: true,
             referralPoints: true,
         },
@@ -381,7 +382,7 @@ export async function processChatMitraWebhookEvent(
             select: { id: true, plan: { select: { isFreeTrial: true } } },
         });
 
-        if (existingPaidOrTrial && !existingPaidOrTrial.plan?.isFreeTrial) {
+        if (existingPaidOrTrial && !existingPaidOrTrial.plan?.isFreeTrial && user.role !== "ADMIN") {
             return {
                 handled: true,
                 action: "SKIPPED_ACTIVE_PAID_SUB",
@@ -389,7 +390,7 @@ export async function processChatMitraWebhookEvent(
             };
         }
 
-        if (existingPaidOrTrial) {
+        if (existingPaidOrTrial && user.role !== "ADMIN") {
             subscriptionId = existingPaidOrTrial.id;
         } else {
             const createdSub = await db.subscription.create({
