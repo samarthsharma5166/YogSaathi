@@ -261,7 +261,8 @@ const CheckoutPage = () => {
                     { main: "Flexible Timing", sub: "Join any slot at your convenience" },
                     { main: "3 Dietician Interactive Webinars", sub: "Interactive nutrition guidance" },
                     { main: "3 Yoga Demo on Zoom", sub: "Posture correction & live demo" },
-                    { main: "Exclusive WhatsApp Groups", sub: "Daily access & community support" }
+                    { main: "Exclusive WhatsApp Groups", sub: "Daily access & community support" },
+                    { main: "🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)", sub: "Offer valid till 26 Jan" }
                 ];
             case 6:
                 return [

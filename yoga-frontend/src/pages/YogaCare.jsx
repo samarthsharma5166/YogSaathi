@@ -93,7 +93,8 @@ const YogaCare = ({ participantMode = "individual" }) => {
       toast.error("Please enter your name.");
       return;
     }
-    if (!formData.email.trim() || !/\S+@\S+\.\S+/.test(formData.email)) {
+    const trimmedEmail = formData.email.trim();
+    if (trimmedEmail && !/\S+@\S+\.\S+/.test(trimmedEmail)) {
       toast.error("Please enter a valid email address.");
       return;
     }
@@ -137,13 +138,14 @@ const YogaCare = ({ participantMode = "individual" }) => {
     setPaymentStatus("creating_order");
 
     try {
+      const cleanEmail = formData.email.trim();
       const payload = {
         programId: selectedProgram.id,
         participantType: participantMode,
         region: formData.region,
         planId: selectedPlanId,
-        name: formData.name,
-        email: formData.email,
+        name: formData.name.trim(),
+        email: cleanEmail,
         phone: formData.phone
       };
 
@@ -163,8 +165,8 @@ const YogaCare = ({ participantMode = "individual" }) => {
         description: `${selectedProgram.name} - ${selectedPlanId} plan`,
         order_id: orderData.orderId,
         prefill: {
-          name: formData.name,
-          email: formData.email,
+          name: formData.name.trim(),
+          ...(cleanEmail ? { email: cleanEmail } : {}),
           contact: formData.phone
         },
         theme: {
@@ -354,6 +356,7 @@ const YogaCare = ({ participantMode = "individual" }) => {
                   </div>
                 </div>
               </div>
+              
 
               {/* Program Details Callout */}
               <div className="bg-white/80 border border-[#a3c97a]/20 rounded-2xl p-6 md:p-8 space-y-4">
@@ -379,20 +382,27 @@ const YogaCare = ({ participantMode = "individual" }) => {
                     <span className="text-gray-500 text-2xs block">
                       {isSmallGroup ? "Dietician & Demos" : "Bonus"}
                     </span>
-                    <strong className="text-xs sm:text-sm font-bold text-gray-800 leading-snug block">
-                      {isSmallGroup
-                        ? <p className="flex flex-col items-center gap-2">
-                          Dietician Sessions & Special Demos
-                          <span className="text-2xs font-medium text-gray-400">(applicable on 3 Months / 6 Months plans)</span>
-                        </p>
-                        : "Complimentary wellness benefits"}
-                    </strong>
+                    {isSmallGroup ? (
+                      <div>
+                        <strong className="text-xs sm:text-sm font-bold text-gray-800 leading-snug block">
+                          Dietician Sessions &amp; Yoga Demos*
+                        </strong>
+                        <span className="text-[10px] font-medium text-gray-400 block mt-0.5 leading-tight">
+                          (applicable on 3 Months / 6 Months plans)
+                        </span>
+                      </div>
+                    ) : (
+                      <strong className="text-xs sm:text-sm font-bold text-gray-800 leading-snug block">
+                        Complimentary wellness benefits
+                      </strong>
+                    )}
                   </div>
                 </div>
                 
-                <p className="text-[#3B6D11] text-center italic text-xs font-semibold pt-2">
+                <p className="text-[#3B6D11]  italic text-xs font-semibold pt-2">
                   ✨ Personalised Yoga. Individual Attention. Your Wellness Journey.
                 </p>
+
               </div>
 
               {/* Selector Section */}
@@ -450,6 +460,7 @@ const YogaCare = ({ participantMode = "individual" }) => {
                   </button>
                 </div>
               </div>
+             
             </motion.div>
           )}
 
@@ -490,15 +501,15 @@ const YogaCare = ({ participantMode = "individual" }) => {
                   />
                 </div>
 
-                {/* Email */}
+                {/* Email (Optional) */}
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-[#3B6D11]" /> Email Address *
+                    <Mail className="w-3.5 h-3.5 text-[#3B6D11]" /> Email Address <span className="text-gray-400 font-normal">(Optional)</span>
                   </label>
                   <input
                     type="email"
                     name="email"
-                    placeholder="Enter your email"
+                    placeholder="Enter your email (optional)"
                     value={formData.email}
                     onChange={handleInputChange}
                     className="w-full px-3.5 py-2.5 h-11 border border-gray-300 rounded-lg text-xs bg-white text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-[#3B6D11] focus:ring-2 focus:ring-[#3B6D11]/15 transition"
@@ -610,6 +621,11 @@ const YogaCare = ({ participantMode = "individual" }) => {
                                 </span>
                               )}
                             </div>
+                            {plan.freeGiftText && (
+                              <div className="mt-2 inline-flex items-center gap-1 bg-amber-100 text-amber-950 border border-amber-400 text-[10px] font-black px-2.5 py-0.5 rounded-full">
+                                {plan.freeGiftText}
+                              </div>
+                            )}
                           </div>
 
                           <div className="flex items-center gap-1.5 text-xs font-semibold self-end mt-1">
@@ -690,7 +706,7 @@ const YogaCare = ({ participantMode = "individual" }) => {
                       </div>
                       <div className="flex justify-between py-1.5 border-b border-gray-100">
                         <span className="text-gray-400">Email:</span>
-                        <strong className="text-gray-800">{formData.email}</strong>
+                        <strong className="text-gray-800">{formData.email.trim() || "—"}</strong>
                       </div>
                       <div className="flex justify-between py-1.5 border-b border-gray-100">
                         <span className="text-gray-400">Phone:</span>
@@ -787,7 +803,7 @@ const YogaCare = ({ participantMode = "individual" }) => {
                 </div>
                 <div className="flex justify-between border-b border-gray-200/50 pb-2">
                   <span className="text-gray-400">Email:</span>
-                  <strong className="text-gray-800">{formData.email}</strong>
+                  <strong className="text-gray-800">{formData.email.trim() || "—"}</strong>
                 </div>
                 <div className="flex justify-between pb-1">
                   <span className="text-gray-400">Payment Status:</span>

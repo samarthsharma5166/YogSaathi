@@ -4,7 +4,7 @@ export const YOGA_CARE_PLANS = {
       trial: { amount: 199, currency: "INR", duration: 0, label: "Trial Class" },
       "1_month": { amount: 7500, originalAmount: 12000, discount: "37% Off", currency: "INR", duration: 1, label: "1 Month" },
       "3_month": { amount: 20700, originalAmount: 36000, discount: "42% Off", currency: "INR", duration: 3, label: "3 Months" },
-      "6_month": { amount: 39600, originalAmount: 72000, discount: "45% Off", currency: "INR", duration: 6, label: "6 Months" }
+      "6_month": { amount: 39600, originalAmount: 72000, discount: "45% Off", currency: "INR", duration: 6, label: "6 Months", freeGiftText: "🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)" }
     },
     group_2_5: {
       "1_month": {
@@ -35,6 +35,7 @@ export const YOGA_CARE_PLANS = {
         duration: 6,
         label: "Half-Yearly",
         inclusionsText: "72 Yoga Classes, 2 Dietician Sessions, 2 Special Yoga Demos",
+        freeGiftText: "🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)",
       }
     }
   },
@@ -43,7 +44,7 @@ export const YOGA_CARE_PLANS = {
       trial: { amount: 10, currency: "USD", duration: 0, label: "Trial Class" },
       "1_month": { amount: 200, currency: "USD", duration: 1, label: "1 Month" },
       "3_month": { amount: 525, currency: "USD", duration: 3, label: "3 Months" },
-      "6_month": { amount: 950, currency: "USD", duration: 6, label: "6 Months" }
+      "6_month": { amount: 950, currency: "USD", duration: 6, label: "6 Months", freeGiftText: "🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)" }
     },
     group_2_5: {
       "1_month": {
@@ -74,6 +75,7 @@ export const YOGA_CARE_PLANS = {
         duration: 6,
         label: "Half-Yearly",
         inclusionsText: "72 Yoga Classes, 2 Dietician Sessions, 2 Special Yoga Demos",
+        freeGiftText: "🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)",
       }
     }
   }

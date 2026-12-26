@@ -13,6 +13,7 @@ const planHighlights = {
     "3 Dietician Interactive Webinar",
     "3 Yoga Demo on Zoom",
     "Exclusive WhatsApp Groups",
+    "🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)",
   ],
   6: [
     "Daily Yoga classes (7 sessions a day)",
@@ -45,6 +46,7 @@ const planFeatures = [
       { main: "3 Dietician Interactive Webinars", sub: "Interactive nutrition guidance" },
       { main: "3 Yoga Demo on Zoom", sub: "Posture correction & live demo" },
       { main: "Exclusive WhatsApp Groups", sub: "Daily access & community support" },
+      { main: "🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)", sub: "Offer valid till 26 Jan", highlight: true },
     ],
   },
   {
@@ -188,7 +190,8 @@ const PlanFeatureTrays = () => (
                   <div
                     style={{
                       fontSize: 12,
-                      color: "#3b6d11",
+                      color: feat.highlight ? "#92400e" : "#3b6d11",
+                      fontWeight: feat.highlight ? 800 : 400,
                       lineHeight: 1.4,
                     }}
                   >
@@ -519,6 +522,11 @@ const Pricing = () => {
                         <div className="text-xs text-gray-500 font-medium mt-1">
                           ₹{effectivePerMonthInr} / month
                         </div>
+                        {plan.duration === 12 && (
+                          <div className="mt-2.5 inline-flex items-center justify-center gap-1 bg-gradient-to-r from-amber-100 to-yellow-100 text-amber-950 border-2 border-amber-400 text-xs font-black px-3 py-1 rounded-full mx-auto shadow-xs tracking-wide">
+                            🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)
+                          </div>
+                        )}
                       </>
                     ) : (
                       <>
@@ -557,6 +565,11 @@ const Pricing = () => {
                         <div className="text-xs text-gray-500 font-medium mt-1">
                           ${effectivePerMonthUsd} / month
                         </div>
+                        {plan.duration === 12 && (
+                          <div className="mt-2.5 inline-flex items-center justify-center gap-1 bg-gradient-to-r from-amber-100 to-yellow-100 text-amber-950 border-2 border-amber-400 text-xs font-black px-3 py-1 rounded-full mx-auto shadow-xs tracking-wide">
+                            🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)
+                          </div>
+                        )}
                       </>
                     )}
                   </div>
@@ -566,14 +579,24 @@ const Pricing = () => {
                     <div className="text-[11px] text-center font-extrabold uppercase bg-amber-400/90 py-1 text-gray-700 rounded-xl px-2 tracking-wider mb-2 flex items-center justify-center gap-1">
                       Plan Includeds
                     </div>
-                    {(planHighlights[plan.duration] || ["Exclusive Whats App Groups"]).map((highlight, idx) => (
-                      <div key={idx} className="flex items-start gap-2 text-gray-700 font-medium text-[13px] leading-snug">
-                        <div className="mt-0.5 bg-[#EAF3DE] text-[#27500a] p-0.5 rounded-full flex-shrink-0 flex items-center justify-center">
-                          <CircleCheckIcon />
+                    {(planHighlights[plan.duration] || ["Exclusive Whats App Groups"]).map((highlight, idx) => {
+                      const isGiftHighlight = highlight.includes("Free Yoga Mat");
+                      return (
+                        <div
+                          key={idx}
+                          className={`flex items-start gap-2 text-[13px] leading-snug ${
+                            isGiftHighlight
+                              ? "bg-amber-100/90 border border-amber-300 text-amber-950 font-black rounded-lg px-2 py-1.5 shadow-2xs"
+                              : "text-gray-700 font-medium"
+                          }`}
+                        >
+                          <div className="mt-0.5 bg-[#EAF3DE] text-[#27500a] p-0.5 rounded-full flex-shrink-0 flex items-center justify-center">
+                            <CircleCheckIcon />
+                          </div>
+                          <span>{highlight}</span>
                         </div>
-                        <span>{highlight}</span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   {/* CTA Button */}

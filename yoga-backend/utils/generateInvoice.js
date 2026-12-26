@@ -254,7 +254,9 @@ export function generateYogaInvoice({
   doc.fontSize(12).font("Helvetica-Bold").text("Customer Details", { underline: true });
   doc.moveDown(0.5);
   doc.font("Helvetica").text(`Name:  ${customerName}`);
-  doc.text(`Email: ${customerEmail}`);
+  if (customerEmail && customerEmail !== "N/A") {
+    doc.text(`Email: ${customerEmail}`);
+  }
   doc.moveDown(1.2);
 
   // ---------------- PROGRAM DETAILS ----------------
@@ -367,7 +369,9 @@ export function generateYogaCareInvoice({
   doc.fontSize(12).font("Helvetica-Bold").text("Customer Details", { underline: true });
   doc.moveDown(0.5);
   doc.font("Helvetica").text(`Name:  ${customerName}`);
-  doc.text(`Email: ${customerEmail}`);
+  if (customerEmail && customerEmail !== "N/A") {
+    doc.text(`Email: ${customerEmail}`);
+  }
   doc.moveDown(1.2);
 
   // ---------------- PROGRAM DETAILS ----------------

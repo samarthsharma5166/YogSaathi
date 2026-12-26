@@ -12,8 +12,13 @@ export const createYogaCareRegistration = async (req, res) => {
   try {
     const { programId, participantType, planId, name, email, phone } = req.body;
 
-    if (!programId || !participantType || !planId || !name || !email || !phone) {
-      return res.status(400).json({ error: "All fields are required" });
+    if (!programId || !participantType || !planId || !name?.trim() || !phone) {
+      return res.status(400).json({ error: "Program, batch format, plan, name, and phone are required" });
+    }
+
+    const cleanEmail = email ? String(email).trim() : "";
+    if (cleanEmail && !/\S+@\S+\.\S+/.test(cleanEmail)) {
+      return res.status(400).json({ error: "Please enter a valid email address" });
     }
 
     // Determine region based on phone number (as done in subscription checkout)
@@ -62,8 +67,8 @@ export const createYogaCareRegistration = async (req, res) => {
         duration,
         amount,
         currency,
-        customerName: name,
-        email,
+        customerName: name.trim(),
+        email: cleanEmail,
         phone,
         orderId: razorpayOrder.id,
         status: "PENDING",

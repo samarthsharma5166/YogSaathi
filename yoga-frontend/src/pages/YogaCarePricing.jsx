@@ -6,17 +6,8 @@ import {
   ArrowRight,
   Check,
   Sparkles,
-  HelpCircle,
-  Video,
-  Clock,
-  Calendar,
-  CreditCard,
-  Percent,
-  ShieldCheck,
-  MessageCircle,
   Users,
-  User,
-  CheckCircle2
+  User
 } from "lucide-react";
 
 const PRICING_DATA = {
@@ -277,12 +268,6 @@ const YogaCarePricing = () => {
     navigate(registrationRoute);
   };
 
-  const whatsappInquiryUrl = `https://wa.me/919971714091?text=${encodeURIComponent(
-    `Hi YogSaathi! I am inquiring about YogaCare (${region === "india" ? "India" : "International"}, ${
-      participantType === "individual" ? "One-to-One (Individual)" : "Small Groups (Batches of 8-12)"
-    }) monthly installment payment plans.`
-  )}`;
-
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#FAF8F5] via-[#F4F9EE] to-[#EAF3DE] text-[#1C2623] py-10 px-4 md:px-8 font-sans">
       <div className="max-w-6xl mx-auto space-y-10">
@@ -307,30 +292,27 @@ const YogaCarePricing = () => {
         {/* Hero Header */}
         <div className="text-center space-y-3 max-w-3xl mx-auto">
           <span className="inline-flex items-center gap-1.5 bg-[#EAF3DE] text-[#3B6D11] text-xs font-extrabold uppercase tracking-wider px-3.5 py-1.5 rounded-full border border-[#a3c97a]/30">
-            <Sparkles className="w-3.5 h-3.5" /> Pricing Plans & Fee Structure
+            <Sparkles className="w-3.5 h-3.5" /> Pricing Plans 
           </span>
           <h1 className="text-3xl md:text-5xl font-black text-[#27500a] tracking-tight leading-tight">
-            YogaCare Fee Structure & Pricing Plans
+            YogaCare Pricing Plans
           </h1>
-          <p className="text-gray-600 text-sm md:text-base leading-relaxed">
-            Convenient <strong className="text-gray-900">One-Time Payment</strong> options with maximum savings, or flexible monthly installments. All plans feature 12 live interactive classes per month (45 mins each, 3x per week).
-          </p>
         </div>
 
         {/* Region & Group Switcher Controls */}
-        <div className="bg-white rounded-2xl p-4 md:p-6 border border-gray-100 shadow-lg space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-white rounded-2xl p-3.5 md:p-4 border border-gray-100 shadow-lg w-fit max-w-full mx-auto">
+          <div className="flex flex-col lg:flex-row items-center justify-center gap-4">
             
             {/* Region Selector */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block">
+              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block">
                 1. Select Location / Currency
               </label>
-              <div className="grid grid-cols-2 gap-2 bg-[#FAF8F5] p-1.5 rounded-xl border border-gray-200">
+              <div className="inline-flex items-center gap-1.5 bg-[#FAF8F5] p-1 rounded-xl border border-gray-200">
                 <button
                   type="button"
                   onClick={() => setRegion("india")}
-                  className={`py-2 px-3 rounded-lg text-xs md:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
+                  className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                     region === "india"
                       ? "bg-[#3B6D11] text-white shadow-sm"
                       : "text-gray-600 hover:text-gray-900"
@@ -341,7 +323,7 @@ const YogaCarePricing = () => {
                 <button
                   type="button"
                   onClick={() => setRegion("international")}
-                  className={`py-2 px-3 rounded-lg text-xs md:text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
+                  className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                     region === "international"
                       ? "bg-[#3B6D11] text-white shadow-sm"
                       : "text-gray-600 hover:text-gray-900"
@@ -354,67 +336,37 @@ const YogaCarePricing = () => {
 
             {/* Participant Type Selector */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-gray-500 uppercase tracking-wider block">
+              <label className="text-[11px] font-bold text-gray-500 uppercase tracking-wider block">
                 2. Select Group Size
               </label>
-              <div className="grid grid-cols-2 gap-2 bg-[#FAF8F5] p-1.5 rounded-xl border border-gray-200">
+              <div className="inline-flex items-center gap-1.5 bg-[#FAF8F5] p-1 rounded-xl border border-gray-200">
                 <button
                   type="button"
                   onClick={() => setParticipantType("individual")}
-                  className={`py-2 px-3 rounded-lg text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                     participantType === "individual"
                       ? "bg-[#3B6D11] text-white shadow-sm"
                       : "text-gray-600 hover:text-gray-900"
                   }`}
                 >
-                  <User className="w-3.5 h-3.5" /> 1 Participant (1-on-1)
+                  <User className="w-3.5 h-3.5 shrink-0" /> 1 Participant (1-on-1)
                 </button>
                 <button
                   type="button"
                   onClick={() => setParticipantType("group_2_5")}
-                  className={`py-2 px-3 rounded-lg text-xs md:text-sm font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition cursor-pointer ${
                     participantType === "group_2_5"
                       ? "bg-[#3B6D11] text-white shadow-sm"
                       : "text-gray-600 hover:text-gray-900"
                   }`}
                 >
-                  <Users className="w-3.5 h-3.5" /> Small Groups (Batches of 8–12)
+                  <Users className="w-3.5 h-3.5 shrink-0" /> Small Groups (8–12)
                 </button>
               </div>
             </div>
 
           </div>
         </div>
-
-        {/* Trial Class Banner (Individual only) */}
-        {participantType === "individual" && (
-        <div className="bg-gradient-to-r from-[#27500a] to-[#3B6D11] text-white rounded-3xl p-6 md:p-8 shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="space-y-2 max-w-xl text-center md:text-left">
-            <div className="inline-flex items-center gap-1.5 bg-white/20 text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">
-              <Video className="w-3.5 h-3.5" /> Live Zoom Trial Class
-            </div>
-            <h3 className="text-2xl md:text-3xl font-black">
-              Try a 1-on-1 Trial Class for only {symbol}{currentRegionData.trial.amount}
-            </h3>
-            <p className="text-white/80 text-xs md:text-sm leading-relaxed">
-              Experience the personalized guidance of YogSaathi with a live 1-on-1 session before subscribing to a multi-month plan. Attend via Zoom link directly with your dedicated teacher.
-            </p>
-          </div>
-
-          <div className="shrink-0 flex flex-col sm:flex-row gap-3 items-center">
-            <div className="text-center md:text-right">
-              <div className="text-3xl md:text-4xl font-black">{symbol}{currentRegionData.trial.amount}</div>
-              <div className="text-[11px] text-white/70">1 Single Live Class</div>
-            </div>
-            <button
-              onClick={handleRegisterClick}
-              className="bg-white hover:bg-[#FAF8F5] text-[#27500a] font-extrabold text-xs md:text-sm py-3 px-6 rounded-xl shadow-lg transition cursor-pointer flex items-center gap-1.5"
-            >
-              Book Trial Class <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-        )}
 
         {/* Pricing Cards Comparison Grid */}
         <div className="space-y-6">
@@ -447,13 +399,12 @@ const YogaCarePricing = () => {
                     </div>
                   )}
 
-                  <div className="space-y-4">
+                  <div className="space-y-3">
                     {/* Header */}
-                    <div className="border-b border-gray-100 pb-4 text-center">
-                      <h3 className="text-xl font-black text-gray-900">{plan.duration}</h3>
-                      <p className="text-xs text-gray-500 mt-0.5">
-                        {plan.classesCount} live classes - 45 min duration
-                      </p>
+                    <div className="border-b border-gray-100 pb-2 text-center">
+                      <h3 className="text-xl font-black text-gray-900 mb-0!" style={{ marginBottom: 0 }}>
+                        {plan.duration}
+                      </h3>
                     </div>
 
                     {/* One-Time Payment Price Box */}
@@ -483,6 +434,11 @@ const YogaCarePricing = () => {
                       <p className="text-[11px] text-gray-500 font-medium">
                         Full payment for {plan.duration} - {plan.classesCount} live classes
                       </p>
+                      {plan.months === 6 && (
+                        <div className="inline-flex items-center justify-center gap-1 bg-amber-100 text-amber-950 border border-amber-400 text-[10px] font-black px-2.5 py-0.5 rounded-full">
+                          🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)
+                        </div>
+                      )}
                     </div>
 
                     {/* Features list */}
@@ -491,6 +447,14 @@ const YogaCarePricing = () => {
                         <Check className="w-3.5 h-3.5 text-[#3B6D11] shrink-0" />
                         <span className="font-semibold text-gray-800">{plan.classesCount} live classes 45 min duration</span>
                       </div>
+                      {plan.months === 6 && (
+                        <div className="flex items-center gap-2 bg-amber-50/90 border border-amber-200 rounded-lg p-2">
+                          <Check className="w-3.5 h-3.5 text-[#3B6D11] shrink-0" />
+                          <span className="font-extrabold text-amber-950 leading-snug">
+                            🎁 Free 6mm Anti-Slip Yoga Mat (Till 26 Jan)
+                          </span>
+                        </div>
+                      )}
                       {plan.extraInclusions && plan.extraInclusions.map((inc, incIdx) => (
                         <div key={incIdx} className="flex items-center gap-2">
                           <Check className="w-3.5 h-3.5 text-[#3B6D11] shrink-0" />
@@ -524,66 +488,6 @@ const YogaCarePricing = () => {
                 </div>
               );
             })}
-          </div>
-        </div>
-
-        {/* Detailed Comprehensive Comparison Table */}
-        
-
-        {/* Important Notes & Assistance */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-white rounded-2xl p-6 border border-gray-100 shadow-sm space-y-3">
-            <h4 className="font-extrabold text-sm text-gray-900 flex items-center gap-2">
-              <HelpCircle className="w-4 h-4 text-[#3B6D11]" /> Important Guidelines
-            </h4>
-            <ul className="space-y-2 text-xs text-gray-600 leading-relaxed">
-              <li className="flex items-start gap-2">
-                <span className="text-[#3B6D11] font-bold">•</span>
-                <span>
-                  <strong>Trial Session:</strong> You may take a Trial Class and attend it through a Zoom link with the teacher before officially subscribing to a multi-month plan.
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-[#3B6D11] font-bold">•</span>
-                <span>
-                  <strong>Monthly Installments:</strong> Easy monthly payments distributed across the initial months of your membership tenure.
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-[#3B6D11] font-bold">•</span>
-                <span>
-                  <strong>Class Schedule:</strong> 12 live 45-minute interactive sessions per month (3 classes every week) with personalized posture adjustment.
-                </span>
-              </li>
-            </ul>
-          </div>
-
-          <div className="bg-[#FAFDF6] rounded-2xl p-6 border border-[#a3c97a]/30 shadow-sm flex flex-col justify-between space-y-4">
-            <div className="space-y-2">
-              <h4 className="font-extrabold text-sm text-[#27500a] flex items-center gap-2">
-                <MessageCircle className="w-4 h-4 text-[#3B6D11]" /> Need Monthly Installment Assistance?
-              </h4>
-              <p className="text-xs text-gray-600 leading-relaxed">
-                If you prefer paying through monthly installments or need customized payment arrangements, our team is ready to guide you step-by-step.
-              </p>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              <a
-                href={whatsappInquiryUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 bg-[#3B6D11] hover:bg-[#2d540d] text-white font-bold text-xs py-2.5 px-4 rounded-xl shadow-xs transition"
-              >
-                <MessageCircle className="w-3.5 h-3.5" /> WhatsApp Support
-              </a>
-              <button
-                onClick={handleRegisterClick}
-                className="inline-flex items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-800 border border-gray-200 font-bold text-xs py-2.5 px-4 rounded-xl shadow-xs transition cursor-pointer"
-              >
-                Start Registration <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
           </div>
         </div>
 
