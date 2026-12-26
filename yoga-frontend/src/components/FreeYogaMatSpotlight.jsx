@@ -23,7 +23,6 @@ const QUALIFYING_PATHS = [
     badge: "Best Value • Daily Live Yoga",
     title: "12 Months Live Membership",
     subtitle: "7 flexible daily slots (5:00 AM – 7:30 PM) + 3 Dietician Webinars + 3 Yoga Demos",
-    priceHighlight: "₹3,099",
     ctaLabel: "Claim Free Mat on 12M Plan",
     route: "/price",
     icon: Award,
@@ -34,7 +33,6 @@ const QUALIFYING_PATHS = [
     badge: "Personalised 1-on-1 Therapy",
     title: "6 Months YogaCare One-to-One",
     subtitle: "72 personal live sessions (45 mins) tailored to your health goal & schedule",
-    priceHighlight: "₹39,600",
     ctaLabel: "Claim Free Mat on 1-on-1",
     route: "/yogacare/one-to-one",
     icon: User,
@@ -42,42 +40,15 @@ const QUALIFYING_PATHS = [
   {
     id: "yogacare-group",
     tabLabel: "6M YogaCare (Groups)",
-    badge: "Small Batches (8–12) • Save ₹1,000",
+    badge: "Small Batches (8–12)",
     title: "6 Months YogaCare Small Groups",
     subtitle: "72 Live Classes + 2 Dietician Sessions + 2 Special Yoga Demos on Zoom",
-    priceHighlight: "₹8,000",
     ctaLabel: "Claim Free Mat on Small Groups",
     route: "/yogacare/small-groups",
     icon: Users,
   },
 ];
 
-const MAT_HOTSPOTS = [
-  {
-    id: "thickness",
-    label: "6mm Cushioning",
-    detail: "High-density 6mm thickness protects knees, elbows & spine on hard floors without losing stability.",
-    icon: Layers,
-  },
-  {
-    id: "grip",
-    label: "Anti-Slip Surface",
-    detail: "Double-sided textured mandala grip keeps your posture grounded through every flow and balance pose.",
-    icon: ShieldCheck,
-  },
-  {
-    id: "sweat",
-    label: "Sweat-Resistant",
-    detail: "Moisture-repellent, easy-wipe surface built for comfortable daily yoga sessions.",
-    icon: Droplets,
-  },
-  {
-    id: "carry",
-    label: "Carry Strap Included",
-    detail: "Lightweight ~650g roll-up design with included carry strap for effortless storage and travel.",
-    icon: Briefcase,
-  },
-];
 
 function getOfferCountdown() {
   const now = new Date();
@@ -109,7 +80,6 @@ const FreeYogaMatSpotlight = () => {
   }, []);
 
   const currentPath = QUALIFYING_PATHS[activePathIdx];
-  const currentSpec = MAT_HOTSPOTS.find((s) => s.id === activeSpecId) || MAT_HOTSPOTS[0];
   const CurrentPathIcon = currentPath.icon;
 
   return (
@@ -174,7 +144,7 @@ const FreeYogaMatSpotlight = () => {
                 <Sparkles className="w-3.5 h-3.5 text-[#568B5F]" /> Select and Unlock your free yoga mat:
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                 {QUALIFYING_PATHS.map((item, idx) => {
                   const isActive = activePathIdx === idx;
                   const Icon = item.icon;
@@ -183,14 +153,14 @@ const FreeYogaMatSpotlight = () => {
                       key={item.id}
                       type="button"
                       onClick={() => setActivePathIdx(idx)}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer border ${
+                      className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-extrabold transition-all duration-200 cursor-pointer border whitespace-nowrap ${
                         isActive
-                          ? "bg-[#1D4735] text-white border-[#1D4735] shadow-md scale-[1.02]"
+                          ? "bg-[#1D4735] text-white border-[#1D4735] shadow-md sm:scale-[1.02]"
                           : "bg-white/85 text-[#1D4735] border-[#D4E2CD] hover:bg-[#DCEAD7]/70"
                       }`}
                     >
-                      <Icon className="w-3.5 h-3.5" />
-                      {item.tabLabel}
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.tabLabel}</span>
                     </button>
                   );
                 })}
@@ -210,9 +180,6 @@ const FreeYogaMatSpotlight = () => {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider bg-[#DCEAD7] text-[#1D4735] border border-[#C3DAB9] px-2.5 py-0.5 rounded-full">
                         <CurrentPathIcon className="w-3 h-3" /> {currentPath.badge}
-                      </span>
-                      <span className="text-xs font-black text-[#D9785F]">
-                        Starting {currentPath.priceHighlight}
                       </span>
                     </div>
                     <h3 className="text-base sm:text-lg font-extrabold text-[#1D4735] !mb-0" style={{ color: "#1D4735", marginBottom: 0 }}>
@@ -246,7 +213,7 @@ const FreeYogaMatSpotlight = () => {
               {/* Floating Value Ribbon */}
               <div className="flex items-center justify-between gap-2 mb-3">
                 <span className="bg-[#DCEAD7] text-[#1D4735] text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full">
-                  Navy Blue • 6mm Thick
+                  6mm Thick
                 </span>
                 <span className="bg-[#D9785F] text-white text-[10px] font-black px-2.5 py-1 rounded-full">
                   FREE GIFT
@@ -269,35 +236,11 @@ const FreeYogaMatSpotlight = () => {
                 />
               </motion.div>
 
-              {/* Interactive Spec Chips */}
-              <div className="mt-3 pt-3 border-t border-gray-100 space-y-2">
-                <div className="flex flex-wrap gap-1.5 justify-center">
-                  {MAT_HOTSPOTS.map((spec) => {
-                    const SpecIcon = spec.icon;
-                    const isSelected = activeSpecId === spec.id;
-                    return (
-                      <button
-                        key={spec.id}
-                        type="button"
-                        onMouseEnter={() => setActiveSpecId(spec.id)}
-                        onClick={() => setActiveSpecId(spec.id)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold transition-all cursor-pointer border ${
-                          isSelected
-                            ? "bg-[#1D4735] text-white border-[#1D4735] shadow-xs"
-                            : "bg-[#F6F5EE] text-[#3C4F43] border-[#DCE6D5] hover:bg-[#DCEAD7] hover:text-[#1D4735]"
-                        }`}
-                      >
-                        <SpecIcon className="w-3 h-3" />
-                        {spec.label}
-                      </button>
-                    );
-                  })}
-                </div>
 
-                <p className="text-[11px] text-center text-[#4C5F53] font-medium min-h-[32px] px-1 leading-snug">
-                  {currentSpec.detail}
-                </p>
-              </div>
+            <div className="p-2 text-center mt-2">
+              <span className="text-[11px] font-bold text-gray-500">*This or equivalent</span>
+            </div>
+              
             </div>
           </div>
         </div>

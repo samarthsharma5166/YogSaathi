@@ -8,6 +8,7 @@ const userType = {
   "Inactive-Free-Trial": "Inactive Free Trial",
   "Active-Subscribers": "Active Subscribers",
   "Inactive-Subscribers": "Inactive Subscribers",
+  "Blocked-Users": "Blocked Users",
   "ALL": "All Users",
   "ADMIN": "Admin",
 };
@@ -148,6 +149,7 @@ const DownloadAttendance = () => {
                   <option value="Inactive-Free-Trial">{userType["Inactive-Free-Trial"]}</option>
                   <option value="Active-Subscribers">{userType["Active-Subscribers"]}</option>
                   <option value="Inactive-Subscribers">{userType["Inactive-Subscribers"]}</option>
+                  <option value="Blocked-Users">{userType["Blocked-Users"]}</option>
                   <option value="ALL">{userType.ALL}</option>
                   <option value="ADMIN">{userType.ADMIN}</option>
                 </select>

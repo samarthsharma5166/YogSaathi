@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import API, { getUserDetails, deleteUser } from '../services/api';
+import API, { getUserDetails, deleteUser, toggleUserMessageBlock } from '../services/api';
 import toast from 'react-hot-toast';
 import { ArrowBack } from '@mui/icons-material';
 import ConfirmationPopUp from './ConfirmationPopUp.jsx';
@@ -12,6 +12,7 @@ const UserPage = () => {
   const [loading, setLoading] = useState(false);
   const [deleteModal, setDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [togglingBlock, setTogglingBlock] = useState(false);
   const navigate = useNavigate();
 
   async function fetchUser() {
@@ -38,6 +39,25 @@ const UserPage = () => {
 
   const handleDelete = () => {
     setDeleteModal(true);
+  };
+
+  const handleToggleBlock = async () => {
+    if (!user?.id || togglingBlock) return;
+    setTogglingBlock(true);
+    try {
+      const res = await toggleUserMessageBlock(user.id, !user.messagesBlock);
+      const updated = res.data?.user;
+      setUser((prev) => ({
+        ...prev,
+        messagesBlock: updated?.messagesBlock ?? !prev.messagesBlock,
+        messagesBlockedAt: updated?.messagesBlockedAt ?? null,
+      }));
+      toast.success(res.data?.message || "Message preference updated.");
+    } catch (error) {
+      toast.error(error?.response?.data?.error || "Failed to update message block status.");
+    } finally {
+      setTogglingBlock(false);
+    }
   };
 
   const handleConfirmDelete = async () => {
@@ -227,6 +247,30 @@ const UserPage = () => {
                 <div>
                   <label className="block text-sm font-medium text-gray-500 mb-1">Last Updated</label>
                   <p className="text-gray-900">{formatDate(user.updatedAt)}</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-500 mb-1">WhatsApp Messages</label>
+                  <div className="flex items-center gap-3 mt-1">
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(user.messagesBlock)}
+                      disabled={togglingBlock}
+                      onClick={handleToggleBlock}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50 ${
+                        user.messagesBlock ? 'bg-red-500' : 'bg-emerald-500'
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out ${
+                          user.messagesBlock ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                    <span className={`text-sm font-semibold ${user.messagesBlock ? 'text-red-600' : 'text-emerald-700'}`}>
+                      {user.messagesBlock ? 'Blocked' : 'Active'}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>

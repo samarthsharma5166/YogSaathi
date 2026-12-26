@@ -324,5 +324,8 @@ export const getBlockedUsers = (search = "") =>
 export const unblockUserMessages = (userId) =>
   API.patch(`/admin/blocked-users/${userId}/unblock`);
 
+export const toggleUserMessageBlock = (userId, messagesBlock) =>
+  API.patch(`/admin/user/${userId}/message-block`, { messagesBlock });
+
 export default API;
 

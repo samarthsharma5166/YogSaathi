@@ -4,6 +4,7 @@ import {
   updateUserById,
   getAllUsersFromDb,
   deleteUser,
+  toggleUserMessageBlock,
 } from "../services/api.js";
 import toast from "react-hot-toast";
 import { CiEdit, CiTrash } from "react-icons/ci";
@@ -24,7 +25,8 @@ import {
   Sparkles,
   Shield,
   UserX,
-  RefreshCw
+  RefreshCw,
+  BellOff
 } from "lucide-react";
 
 const userType = {
@@ -35,6 +37,7 @@ const userType = {
   "Active-Subscribers": "Active Subscribers",
   "Inactive-Subscribers": "Inactive Subscribers",
   "Active-Trial-And-Subscribers": "Active Free Trial & Active Subscribers",
+  "Blocked-Users": "Blocked Users",
   "Dietician-Registrants": "Dietician Session Registrants",
   "Free-Trial-And-Dietician-Registrants": "Free Trial & Dietician Session Registrants",
   "Dietician-Leads": "Dietician Session Leads",
@@ -52,6 +55,7 @@ const ManageUsers = () => {
   const [endDate, setEndDate] = useState("");
 
   const [selectedUser, setSelectedUser] = useState(null);
+  const [togglingBlockId, setTogglingBlockId] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -103,6 +107,44 @@ const ManageUsers = () => {
     }
   };
 
+  const handleToggleMessageBlock = async (user) => {
+    if (!user?.id || togglingBlockId) return;
+    const nextState = !user.messagesBlock;
+    setTogglingBlockId(user.id);
+    try {
+      const res = await toggleUserMessageBlock(user.id, nextState);
+      const updatedUser = res.data?.user;
+      toast.success(res.data?.message || "Message block status updated.");
+
+      setUsers((prev) => {
+        if (filter === "Blocked-Users" && !nextState) {
+          return prev.filter((item) => item.id !== user.id);
+        }
+        return prev.map((item) =>
+          item.id === user.id
+            ? {
+                ...item,
+                messagesBlock: updatedUser?.messagesBlock ?? nextState,
+                messagesBlockedAt: updatedUser?.messagesBlockedAt ?? (nextState ? new Date().toISOString() : null),
+              }
+            : item
+        );
+      });
+
+      setCounts((prev) => {
+        if (typeof prev["Blocked-Users"] !== "number") return prev;
+        return {
+          ...prev,
+          "Blocked-Users": Math.max(0, prev["Blocked-Users"] + (nextState ? 1 : -1)),
+        };
+      });
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to update message block status.");
+    } finally {
+      setTogglingBlockId(null);
+    }
+  };
+
   const filteredUsers = users.filter(
     (u) =>
       u.name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -131,6 +173,7 @@ const ManageUsers = () => {
     { key: "Inactive-Free-Trial", label: "Inactive Free Trial", icon: AlertCircle, color: "text-orange-700", activeBg: "border-orange-600 bg-orange-50/70" },
     { key: "Inactive-Subscribers", label: "Inactive Subscribers", icon: UserX, color: "text-rose-700", activeBg: "border-rose-600 bg-rose-50/70" },
     { key: "Active-Trial-And-Subscribers", label: "Active Trial & Paid", icon: Sparkles, color: "text-teal-700", activeBg: "border-teal-600 bg-teal-50/70" },
+    { key: "Blocked-Users", label: "Blocked Users", icon: BellOff, color: "text-red-700", activeBg: "border-red-600 bg-red-50/70" },
     { key: "Dietician-Registrants", label: "Dietician Regs", icon: Sparkles, color: "text-blue-700", activeBg: "border-blue-600 bg-blue-50/70" },
     { key: "Dietician-Leads", label: "Dietician Leads", icon: PhoneCall, color: "text-purple-700", activeBg: "border-purple-600 bg-purple-50/70" },
   ];
@@ -180,6 +223,7 @@ const ManageUsers = () => {
             <option value="Inactive-Free-Trial">Inactive Free Trial ({counts["Inactive-Free-Trial"] ?? 0})</option>
             <option value="Inactive-Subscribers">Inactive Subscribers ({counts["Inactive-Subscribers"] ?? 0})</option>
             <option value="Active-Trial-And-Subscribers">Active Trial & Subscribers ({counts["Active-Trial-And-Subscribers"] ?? 0})</option>
+            <option value="Blocked-Users">Blocked Users ({counts["Blocked-Users"] ?? 0})</option>
             <option value="Dietician-Registrants">Dietician Registrants ({counts["Dietician-Registrants"] ?? 0})</option>
             <option value="Free-Trial-And-Dietician-Registrants">Free Trial & Dietician ({counts["Free-Trial-And-Dietician-Registrants"] ?? 0})</option>
             <option value="Dietician-Leads">Dietician Leads ({counts["Dietician-Leads"] ?? 0})</option>
@@ -189,7 +233,7 @@ const ManageUsers = () => {
       </div>
 
       {/* Quick Filter Counts Cards Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2.5 mb-6">
         {statCards.map((item) => {
           const Icon = item.icon;
           const isSelected = filter === item.key;
@@ -345,6 +389,9 @@ const ManageUsers = () => {
                   Status
                 </th>
                 <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Message Block
+                </th>
+                <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Referred By
                 </th>
                 <th className="px-6 py-4 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -392,6 +439,44 @@ const ManageUsers = () => {
                       </span>
                     </td>
 
+                    {/* Message Block Switch */}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {filter === "Dietician-Leads" ? (
+                        <span className="text-xs text-gray-400 italic">Lead only</span>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={Boolean(user.messagesBlock)}
+                            disabled={togglingBlockId === user.id}
+                            onClick={() => handleToggleMessageBlock(user)}
+                            title={
+                              user.messagesBlock
+                                ? "Click to allow WhatsApp reminders"
+                                : "Click to block WhatsApp reminders"
+                            }
+                            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50 ${
+                              user.messagesBlock ? "bg-red-500" : "bg-emerald-500"
+                            }`}
+                          >
+                            <span
+                              className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition duration-200 ease-in-out ${
+                                user.messagesBlock ? "translate-x-5" : "translate-x-0"
+                              }`}
+                            />
+                          </button>
+                          <span
+                            className={`text-xs font-bold ${
+                              user.messagesBlock ? "text-red-700" : "text-emerald-700"
+                            }`}
+                          >
+                            {user.messagesBlock ? "Blocked" : "Active"}
+                          </span>
+                        </div>
+                      )}
+                    </td>
+
                     {/* Referred By */}
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {user.referredBy?.name ? (
@@ -425,7 +510,7 @@ const ManageUsers = () => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="5" className="px-6 py-12 text-center">
+                  <td colSpan="6" className="px-6 py-12 text-center">
                     <div className="flex flex-col items-center">
                       <Users className="h-12 w-12 text-gray-300 mb-4" />
                       <h3 className="text-sm font-medium text-gray-900 mb-1">No users found</h3>

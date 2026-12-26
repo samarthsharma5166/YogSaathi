@@ -67,6 +67,7 @@ export const getAllUsersAdmin = async (req, res) => {
       "Active-Subscribers": [],
       "Inactive-Subscribers": [],
       "Active-Trial-And-Subscribers": [],
+      "Blocked-Users": [],
       "Dietician-Registrants": [],
       "Free-Trial-And-Dietician-Registrants": [],
       "Dietician-Leads": dieticianLeads.map(lead => ({
@@ -114,6 +115,9 @@ export const getAllUsersAdmin = async (req, res) => {
       if (activeTrialSub || activePaidSub) {
         categorized["Active-Trial-And-Subscribers"].push(user);
       }
+      if (user.messagesBlock) {
+        categorized["Blocked-Users"].push(user);
+      }
 
       if (isDieticianMatch(user)) {
         categorized["Dietician-Registrants"].push(user);
@@ -131,6 +135,7 @@ export const getAllUsersAdmin = async (req, res) => {
       "Active-Subscribers": categorized["Active-Subscribers"].length,
       "Inactive-Subscribers": categorized["Inactive-Subscribers"].length,
       "Active-Trial-And-Subscribers": categorized["Active-Trial-And-Subscribers"].length,
+      "Blocked-Users": categorized["Blocked-Users"].length,
       "Dietician-Registrants": categorized["Dietician-Registrants"].length,
       "Free-Trial-And-Dietician-Registrants": categorized["Free-Trial-And-Dietician-Registrants"].length,
       "Dietician-Leads": categorized["Dietician-Leads"].length,
@@ -476,6 +481,8 @@ export const downloadAttendance = async (req, res) => {
         },
         none: { expiresAt: { gte: uEnd || now } }, // Has paid plan, but none active
       };
+    } else if (usertype === "Blocked-Users") {
+      userWhere.messagesBlock = true;
     } else if (usertype === "New-Users") {
       userWhere.subscription = { none: {} };
       if (uStart || uEnd) {
@@ -833,6 +840,23 @@ export const getBlockedUsers = async (req, res) => {
   }
 };
 
+async function updateUserMessageBlockState(userId, nextBlockedState) {
+  return prisma.user.update({
+    where: { id: userId },
+    data: {
+      messagesBlock: nextBlockedState,
+      messagesBlockedAt: nextBlockedState ? new Date() : null,
+    },
+    select: {
+      id: true,
+      name: true,
+      phoneNumber: true,
+      messagesBlock: true,
+      messagesBlockedAt: true,
+    },
+  });
+}
+
 /**
  * PATCH /api/admin/blocked-users/:userId/unblock
  * Re-enables automated WhatsApp messages for a blocked user.
@@ -844,19 +868,7 @@ export const unblockUserMessages = async (req, res) => {
       return res.status(400).json({ error: "User ID is required" });
     }
 
-    const updated = await prisma.user.update({
-      where: { id: userId },
-      data: {
-        messagesBlock: false,
-        messagesBlockedAt: null,
-      },
-      select: {
-        id: true,
-        name: true,
-        phoneNumber: true,
-        messagesBlock: true,
-      },
-    });
+    const updated = await updateUserMessageBlockState(userId, false);
 
     return res.status(200).json({
       success: true,
@@ -869,5 +881,45 @@ export const unblockUserMessages = async (req, res) => {
       return res.status(404).json({ error: "User not found" });
     }
     return res.status(500).json({ error: "Failed to unblock user" });
+  }
+};
+
+/**
+ * PATCH /api/admin/user/:userId/message-block
+ * Toggles (or sets) messagesBlock status for any user from the Admin Dashboard.
+ */
+export const toggleUserMessageBlock = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!userId) {
+      return res.status(400).json({ error: "User ID is required" });
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, messagesBlock: true },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    const nextState =
+      typeof req.body?.messagesBlock === "boolean"
+        ? req.body.messagesBlock
+        : !existing.messagesBlock;
+
+    const updated = await updateUserMessageBlockState(userId, nextState);
+
+    return res.status(200).json({
+      success: true,
+      message: updated.messagesBlock
+        ? `Messages blocked for ${updated.name || "user"}.`
+        : `Messages enabled for ${updated.name || "user"}.`,
+      user: updated,
+    });
+  } catch (error) {
+    console.error("Error toggling user message block:", error);
+    return res.status(500).json({ error: "Failed to update message block status" });
   }
 };
