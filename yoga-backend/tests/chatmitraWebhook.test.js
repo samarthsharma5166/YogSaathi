@@ -170,5 +170,8 @@ test("processChatMitraWebhookEvent binds wamid, activates 14-day trial once, and
     assert.equal(state.invite.status, "SHARED");
     assert.equal(state.referralMsgs.length, 1);
     assert.equal(state.referralMsgs[0].startDateDot, "04.01.2027");
-    assert.equal(state.referralMsgs[0].referralRegisterLink, "https://yogsaathi.com/auth/register?ref=aarav-abc123");
+    assert.equal(
+        state.referralMsgs[0].referralRegisterLink,
+        "https://yogsaathi.com/auth/register?ref=aarav-abc123&refferal_count=2&name=Aarav"
+    );
 });

@@ -310,7 +310,9 @@ export async function processChatMitraWebhookEvent(
         const trialStart =
             invite?.trialStartDate || new Date(`${DEFAULT_TRIAL_START_DATE}T01:00:00+05:30`);
         const { startDateDot } = formatTrialDatesIST(trialStart);
-        const referralRegisterLink = `${normalizedBaseUrl}/auth/register?ref=${user.referralCode}`;
+        const referralCount = user.referralPoints ?? 0;
+        const encodedName = encodeURIComponent(user.name || "");
+        const referralRegisterLink = `${normalizedBaseUrl}/auth/register?ref=${user.referralCode}&refferal_count=${referralCount}&name=${encodedName}`;
 
         await sendReferralShareFn({
             number: user.phoneNumber,
