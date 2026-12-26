@@ -93,9 +93,6 @@ const TrialInterestPage = () => {
               <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-100 m-0">
                 YogSaathi Free Trial Check-In
               </p>
-              <h1 className="text-lg sm:text-xl font-extrabold m-0 text-white">
-                Are you interested in continuing your yoga journey?
-              </h1>
             </div>
           </div>
         </div>
@@ -129,11 +126,9 @@ const TrialInterestPage = () => {
                 <span className="inline-flex items-center gap-1.5 bg-[#DCEAD7] text-[#1D4735] text-xs font-extrabold px-3 py-1 rounded-full">
                   <Sparkles className="w-3.5 h-3.5" /> Namaste, {userName}
                 </span>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-[#1D4735]">
-                  Would you like to continue receiving yoga session reminders & updates?
-                </h2>
+               
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  We noticed you haven&apos;t joined a live class during your 14-day free trial yet. Let us know if you&apos;d like to stay connected or opt out from future messages.
+                  We noticed you haven&apos;t joined any live class during your 14-day free trial yet. Let us know if you&apos;d like to continue or opt out.
                 </p>
               </div>
 
