@@ -29,7 +29,7 @@ export const YOGA_CARE_PLANS = {
 
 export const YOGA_CARE_PROGRAMS = {
   "general-fitness": "YogaCare – Personalised General Fitness",
-  "Weight Loss & Fat Reduction": "YogaCare – Weight Management",
+  "weight-management": "YogaCare – Weight Loss & Fat Reduction",
   "diabetes-support": "YogaCare – Diabetes Support",
   "bp-heart-health": "YogaCare – BP & Heart Health",
   "joint-knee-care": "YogaCare – Joint & Knee Care",

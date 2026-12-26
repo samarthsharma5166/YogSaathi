@@ -81,7 +81,7 @@ export const YOGA_CARE_PLANS = {
 
 export const YOGA_CARE_PROGRAMS = [
   { id: "general-fitness", name: "YogaCare – Personalised General Fitness", emoji: "1️⃣" },
-  { id: "weight-management", name: "YogaCare – Weight Management", emoji: "2️⃣" },
+  { id: "weight-management", name: "YogaCare – Weight Loss & Fat Reduction", emoji: "2️⃣" },
   { id: "diabetes-support", name: "YogaCare – Diabetes Support", emoji: "3️⃣" },
   { id: "bp-heart-health", name: "YogaCare – BP & Heart Health", emoji: "4️⃣" },
   { id: "joint-knee-care", name: "YogaCare – Joint & Knee Care", emoji: "5️⃣" },
