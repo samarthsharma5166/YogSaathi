@@ -294,15 +294,9 @@ const templateName = [
         ]
     },
     {
-        name:"14_days_free_yoga_2027_hindi",
-        inputs:[
-            {
-                label:"Date",
-                name:"date",
-                type:"date",
-                required:true
-            }
-        ]
+       
+        name: "yoga_wt_loss_info",
+        inputs:[]
     }
 ];
 

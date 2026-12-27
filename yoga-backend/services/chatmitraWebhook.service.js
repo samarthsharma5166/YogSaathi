@@ -3,6 +3,8 @@ import { prisma } from "../db/db.js";
 import {
     sendTrial2027AcceptedMessage,
     sendTrial2027ReferralShareMessage,
+    sendWeightLossDetailsMessage,
+    sendWeightLossPricingMessage
 } from "../utils/messages.js";
 
 const DEFAULT_TRIAL_START_DATE = "2027-01-04";
@@ -222,6 +224,22 @@ export function classifyTrialWebhookAction({ replyId = "", buttonText = "" }) {
         return "DECLINE";
     }
 
+    // 4. Weight Loss Flow
+    if (
+        idNorm.includes("yoga_wt_loss_info_qr_0") ||
+        labelNorm === "view details"
+    ) {
+        return "WEIGHT_LOSS_VIEW_DETAILS";
+    }
+
+    if (
+        idNorm === "weight_loss_view_price" ||
+        labelNorm === "view price details"
+    ) {
+        return "WEIGHT_LOSS_VIEW_PRICE";
+    }
+
+
     return null;
 }
 
@@ -325,6 +343,7 @@ export async function processChatMitraWebhookEvent(
                 throw wamidErr;
             }
         }
+
         return { handled: false, reason: "no_unbound_invite" };
     }
 
@@ -404,6 +423,20 @@ export async function processChatMitraWebhookEvent(
             });
         }
         return { handled: true, action: "DECLINE", userId: user.id };
+    }
+
+    if (action === "WEIGHT_LOSS_VIEW_DETAILS") {
+        const targetPhone = user?.phoneNumber || details.senderPhone;
+        const displayName = user?.name || payload?.contact?.name || "Friend";
+        await sendWeightLossDetailsMessage(targetPhone, displayName);
+        return { handled: true, action, userId: user?.id || null };
+    }
+
+    if (action === "WEIGHT_LOSS_VIEW_PRICE") {
+        const targetPhone = user?.phoneNumber || details.senderPhone;
+        const displayName = user?.name || payload?.contact?.name || "Friend";
+        await sendWeightLossPricingMessage(targetPhone, displayName);
+        return { handled: true, action, userId: user?.id || null };
     }
 
     // ------------------------------------------------------------------

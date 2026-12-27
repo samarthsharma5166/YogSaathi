@@ -3712,3 +3712,126 @@ export const _14_days_free_yoga_2027_hindi = (number, name) => {
         customer_name: name
     });
 };
+
+export const yoga_wt_loss_info = (number,name) =>{
+    return postChatMitraMessage({
+        "recipient_mobile_number": number,
+        "messages": [
+            {
+                "kind": "template",
+                "template": {
+                    "name": "yoga_wt_loss_info",
+                    "language": "en",
+                    "components": [
+                        {
+                            "type": "header",
+                            "parameters": [
+                                {
+                                    "type": "image",
+                                    "image": {
+                                        "link": "https://cdn.chatmitra.com/images/1755668233917_logomain.png"
+                                    }
+                                }
+                            ]
+                        },
+                        {
+                            "type": "body",
+                            "parameters": [
+                                {
+                                    "type": "text",
+                                    "text": name
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        ],
+        "customer_name": name
+    
+    })
+}
+
+
+/**
+ * Weight Loss Message 2: Sent when user clicks "View Details" on yoga_wt_loss_info.
+ */
+export const sendWeightLossDetailsMessage = (number, name) => {
+    const bodyText = [
+        `🌸 YogSaathi – Only for Women 🌸`,
+        `*Special Weight Loss & Fat Reduction Program*`,
+        `A focused yoga program to support your weight loss journey.`,
+        `*Program Highlights*`,
+        `🧘 1 Month (12 Live Classes)`,
+        `     3 Months (36 Live Classes)`,
+        `     6 Months (72 Live Classes)`,
+        `👭 Small batches of 8–12 women`,
+        `💻 Live on Zoom`,
+        `🤝 Direct interaction with your Yoga Teacher`,
+        `Add-on Benefits of 3 & 6 Months Plans-`,
+        `✨ Special yoga demonstrations`,
+        `🥗 Dietician webinars`,
+        `Our Approach`,
+        `Yoga Practice + Expert Guidance + Consistency`,
+        `Tap below to see the price details 👇`,
+    ].join("\n");
+
+    return sendChatMitraInteractiveButton(
+        number,
+        name,
+        bodyText,
+        "WEIGHT_LOSS_VIEW_PRICE",
+        "View Price Details",
+        "https://cdn.chatmitra.com/images/1755668233917_logomain.png"
+    );
+};
+
+/**
+ * Weight Loss Message 3: Sent when user clicks "View Price Details".
+ */
+export const sendWeightLossPricingMessage = (number, name) => {
+    const bodyText = [
+        `🌸 YOGSAATHI 🌸`,
+        `SPECIAL WEIGHT LOSS & FAT REDUCTION PROGRAM`,
+        `EXCLUSIVELY FOR WOMEN`,
+        `*Choose Your Plan* 🌸`,
+        ``,
+        `*Monthly: ₹1,500*`,
+        `12 classes`,
+        `⭐ *Quarterly: ₹4,200* (Save ₹300)`,
+        `36 classes + 1 dietician session + 1 yoga demo`,
+        `⭐ *Half-Yearly: ₹8,000* (Save ₹1,000)`,
+        `72 classes + 2 dietician sessions + 2 yoga demos`,
+        `Get a Free Yoga Mat with Half Yearly Plan( Valid till 04.01.27)`,
+        `Dietician sessions are group webinars. Individual diet plans are not included.`,
+        `👇Tap *JOIN* to reserve your seat.`,
+    ].join("\n");
+
+    return postChatMitraMessage({
+        recipient_mobile_number: number,
+        messages: [
+            {
+                kind: "raw",
+                payload: {
+                    type: "interactive",
+                    interactive: {
+                        type: "cta_url",
+                        header: {
+                            type: "image",
+                            image: { link: "https://cdn.chatmitra.com/images/1755668233917_logomain.png" }
+                        },
+                        body: { text: bodyText },
+                        action: {
+                            name: "cta_url",
+                            parameters: {
+                                display_text: "Join Now",
+                                url: "https://yogsaathi.com/yogacare/small-groups"
+                            }
+                        }
+                    }
+                }
+            }
+        ],
+        customer_name: name
+    });
+};
