@@ -3753,7 +3753,8 @@ export const yoga_wt_loss_info = (number,name) =>{
 }
 
 
-const WEIGHT_LOSS_POSTER_IMAGE = "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-27%20at%2019.04.21_1798390130935.jpeg";
+const WEIGHT_LOSS_POSTER_IMAGE = "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-27%20at%2019.28.02_1798390666909.jpeg";
+const WEIGHT_LOSS_DETAILS_IMAGE = "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-27%20at%2019.04.21%20(1)_1798390482384.jpeg";
 
 /**
  * Weight Loss Message 2: Sent when user clicks "View Details" / "अधिक जानकारी".
@@ -3808,7 +3809,7 @@ export const sendWeightLossDetailsMessage = (number, name, language = "en") => {
         bodyText,
         isHindi ? "WEIGHT_LOSS_VIEW_PRICE_HI" : "WEIGHT_LOSS_VIEW_PRICE",
         isHindi ? "कीमत देखें" : "View Price Details",
-        WEIGHT_LOSS_POSTER_IMAGE
+        WEIGHT_LOSS_DETAILS_IMAGE
     );
 };
 
