@@ -226,15 +226,16 @@ export function classifyTrialWebhookAction({ replyId = "", buttonText = "" }) {
 
     // 4. Weight Loss Flow
     if (
-        idNorm.includes("yoga_wt_loss_info_qr_0") ||
-        labelNorm === "view details"
+        idNorm.includes("yoga_wt_loss_info") ||
+        idNorm === "weight_loss_view_details" ||
+        labelNorm.includes("view details")
     ) {
         return "WEIGHT_LOSS_VIEW_DETAILS";
     }
 
     if (
         idNorm === "weight_loss_view_price" ||
-        labelNorm === "view price details"
+        labelNorm.includes("view price details")
     ) {
         return "WEIGHT_LOSS_VIEW_PRICE";
     }
@@ -373,6 +374,21 @@ export async function processChatMitraWebhookEvent(
         },
     });
 
+    // Weight Loss info flow works for both registered users and non-user leads
+    if (action === "WEIGHT_LOSS_VIEW_DETAILS") {
+        const targetPhone = user?.phoneNumber || details.senderPhone;
+        const displayName = user?.name || payload?.contact?.name || payload?.data?.contact?.name || "Friend";
+        await sendWeightLossDetailsMessage(targetPhone, displayName);
+        return { handled: true, action, userId: user?.id || null };
+    }
+
+    if (action === "WEIGHT_LOSS_VIEW_PRICE") {
+        const targetPhone = user?.phoneNumber || details.senderPhone;
+        const displayName = user?.name || payload?.contact?.name || payload?.data?.contact?.name || "Friend";
+        await sendWeightLossPricingMessage(targetPhone, displayName);
+        return { handled: true, action, userId: user?.id || null };
+    }
+
     if (!user) {
         return { handled: false, reason: "user_not_found" };
     }
@@ -423,20 +439,6 @@ export async function processChatMitraWebhookEvent(
             });
         }
         return { handled: true, action: "DECLINE", userId: user.id };
-    }
-
-    if (action === "WEIGHT_LOSS_VIEW_DETAILS") {
-        const targetPhone = user?.phoneNumber || details.senderPhone;
-        const displayName = user?.name || payload?.contact?.name || "Friend";
-        await sendWeightLossDetailsMessage(targetPhone, displayName);
-        return { handled: true, action, userId: user?.id || null };
-    }
-
-    if (action === "WEIGHT_LOSS_VIEW_PRICE") {
-        const targetPhone = user?.phoneNumber || details.senderPhone;
-        const displayName = user?.name || payload?.contact?.name || "Friend";
-        await sendWeightLossPricingMessage(targetPhone, displayName);
-        return { handled: true, action, userId: user?.id || null };
     }
 
     // ------------------------------------------------------------------

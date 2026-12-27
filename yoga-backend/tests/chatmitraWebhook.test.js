@@ -59,6 +59,11 @@ test("classifyTrialWebhookAction maps English and Hindi template buttons accurat
     assert.equal(classifyTrialWebhookAction({ buttonText: "मित्रों और रिश्तेदारों को आमंत्रित करें" }), "INVITE_RELATIVES");
     assert.equal(classifyTrialWebhookAction({ replyId: "INVITE_FRIENDS_RELATIVES_2027_HI", buttonText: "आमंत्रित करें" }), "INVITE_RELATIVES");
 
+    assert.equal(classifyTrialWebhookAction({ buttonText: "View Details" }), "WEIGHT_LOSS_VIEW_DETAILS");
+    assert.equal(classifyTrialWebhookAction({ replyId: "yoga_wt_loss_info_qr_0" }), "WEIGHT_LOSS_VIEW_DETAILS");
+    assert.equal(classifyTrialWebhookAction({ buttonText: "View Price Details" }), "WEIGHT_LOSS_VIEW_PRICE");
+    assert.equal(classifyTrialWebhookAction({ replyId: "WEIGHT_LOSS_VIEW_PRICE" }), "WEIGHT_LOSS_VIEW_PRICE");
+
     assert.equal(classifyTrialWebhookAction({ buttonText: "Hello how are you?" }), null);
 });
 

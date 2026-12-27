@@ -22,17 +22,12 @@ export const handleChatMitraWebhook = async (req, res) => {
             return res.status(401).json({ success: false, error: "Invalid webhook signature" });
         }
 
+        console.log("[ChatMitraWebhook] Incoming:", JSON.stringify(req.body));
         const result = await processChatMitraWebhookEvent(req.body);
-        console.log("[ChatMitraWebhook] Processed:", JSON.stringify({
-            event: req.body?.event,
-            from: req.body?.from || req.body?.data?.from || req.body?.contact?.wa_id,
-            replyId: req.body?.replyId || req.body?.data?.replyId || req.body?.message?.button?.payload || req.body?.message?.interactive?.button_reply?.id,
-            buttonText: req.body?.button || req.body?.data?.button || req.body?.message?.button?.text || req.body?.message?.interactive?.button_reply?.title || req.body?.message?.text?.body,
-            result,
-        }));
+        console.log("[ChatMitraWebhook] Result:", JSON.stringify(result));
         return res.status(200).json({ success: true, ...result });
     } catch (error) {
-        console.error("[ChatMitraWebhook] Error processing webhook:", error);
+        console.error("[ChatMitraWebhook] Error processing webhook:", error?.response?.data || error?.message || error);
         return res.status(500).json({ success: false, error: "Webhook processing failed" });
     }
 };
