@@ -3376,7 +3376,7 @@ export const _14_days_free_yoga_2027 = (number, name) => {
                                 {
                                     type: "image",
                                     image: {
-                                        link: "https://cdn.chatmitra.com/images/1755668233917_logomain.png"
+                                        link: "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-26%20at%2016.32.30_1798391161868.jpeg"
                                     }
                                 }
                             ]
@@ -3398,8 +3398,8 @@ export const _14_days_free_yoga_2027 = (number, name) => {
     });
 };
 
-const DEFAULT_TRIAL_2027_COVER_IMAGE_EN = "https://cdn.chatmitra.com/images/1755668233917_logomain.png";
-const DEFAULT_TRIAL_2027_COVER_IMAGE_HI = "https://cdn.chatmitra.com/images/logo%20YogSaathi_1774509874462.png";
+const DEFAULT_TRIAL_2027_CHAT2_IMAGE = "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-27%20at%2000.15.33_1798391288748.jpeg";
+const DEFAULT_TRIAL_2027_CHAT3_IMAGE = "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-27%20at%2000.24.52_1798391358517.jpeg";
 
 /**
  * Resolves the cover photo URL for English or Hindi Trial 2027 follow-up chats.
@@ -3413,11 +3413,12 @@ function getTrial2027CoverImage(language = "en", purpose = "accepted") {
         if (!isHindi && process.env.CHATMITRA_TRIAL_2027_SHARE_IMAGE?.trim()) {
             return process.env.CHATMITRA_TRIAL_2027_SHARE_IMAGE.trim();
         }
+        return DEFAULT_TRIAL_2027_CHAT3_IMAGE;
     }
     if (isHindi) {
-        return process.env.CHATMITRA_TRIAL_2027_COVER_IMAGE_HI?.trim() || DEFAULT_TRIAL_2027_COVER_IMAGE_HI;
+        return process.env.CHATMITRA_TRIAL_2027_COVER_IMAGE_HI?.trim() || DEFAULT_TRIAL_2027_CHAT2_IMAGE;
     }
-    return process.env.CHATMITRA_TRIAL_2027_COVER_IMAGE?.trim() || DEFAULT_TRIAL_2027_COVER_IMAGE_EN;
+    return process.env.CHATMITRA_TRIAL_2027_COVER_IMAGE?.trim() || DEFAULT_TRIAL_2027_CHAT2_IMAGE;
 }
 
 /**
@@ -3691,7 +3692,7 @@ export const _14_days_free_yoga_2027_hindi = (number, name) => {
                                 {
                                     type: "image",
                                     image: {
-                                        link: "https://cdn.chatmitra.com/images/logo%20YogSaathi_1774509874462.png"
+                                        link: "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-26%20at%2016.32.30_1798391161868.jpeg"
                                     }
                                 }
                             ]
@@ -3772,6 +3773,7 @@ export const sendWeightLossDetailsMessage = (number, name, language = "en") => {
             `🧘 1 महीना - 12 लाइव योग कक्षाएँ`,
             `      3 महीने - 36 लाइव योग कक्षाएँ`,
             `      6 महीने - 72 लाइव योग कक्षाएँ`,
+            ``,
             `👭 8–12 महिलाओं के छोटे बैच`,
             `💻 Zoom पर लाइव`,
             `🤝 योग शिक्षक से सीधा संवाद`,
@@ -3786,20 +3788,27 @@ export const sendWeightLossDetailsMessage = (number, name, language = "en") => {
         ].join("\n")
         : [
             `🌸 YogSaathi – Only for Women 🌸`,
+            ``,
             `*Special Weight Loss & Fat Reduction Program*`,
             `A focused yoga program to support your weight loss journey.`,
+            ``,
             `*Program Highlights*`,
+            ``,
             `🧘 1 Month (12 Live Classes)`,
             `     3 Months (36 Live Classes)`,
             `     6 Months (72 Live Classes)`,
+            ``,
             `👭 Small batches of 8–12 women`,
             `💻 Live on Zoom`,
             `🤝 Direct interaction with your Yoga Teacher`,
-            `Add-on Benefits of 3 & 6 Months Plans-`,
+            ``,
+            `*Add-on Benefits of 3 & 6 Months Plans:*`,
             `✨ Special yoga demonstrations`,
             `🥗 Dietician webinars`,
-            `Our Approach`,
+            ``,
+            `*Our Approach*`,
             `Yoga Practice + Expert Guidance + Consistency`,
+            ``,
             `Tap below to see the price details 👇`,
         ].join("\n");
 
@@ -3843,18 +3852,24 @@ export const sendWeightLossPricingMessage = (number, name, language = "en") => {
         : [
             `🌸 YOGSAATHI 🌸`,
             `SPECIAL WEIGHT LOSS & FAT REDUCTION PROGRAM`,
-            `EXCLUSIVELY FOR WOMEN`,
+            `*EXCLUSIVELY FOR WOMEN*`,
+            ``,
             `*Choose Your Plan* 🌸`,
             ``,
             `*Monthly: ₹1,500*`,
             `12 classes`,
+            ``,
             `⭐ *Quarterly: ₹4,200* (Save ₹300)`,
             `36 classes + 1 dietician session + 1 yoga demo`,
+            ``,
             `⭐ *Half-Yearly: ₹8,000* (Save ₹1,000)`,
             `72 classes + 2 dietician sessions + 2 yoga demos`,
-            `Get a Free Yoga Mat with Half Yearly Plan( Valid till 04.01.27)`,
-            `Dietician sessions are group webinars. Individual diet plans are not included.`,
-            `👇Tap *JOIN* to reserve your seat.`,
+            ``,
+            `🎁 Get a Free Yoga Mat with Half-Yearly Plan (Valid till 04.01.27)`,
+            ``,
+            `_Dietician sessions are group webinars. Individual diet plans are not included._`,
+            ``,
+            `👇 Tap *Join Now* to reserve your seat.`,
         ].join("\n");
 
     return postChatMitraMessage({
