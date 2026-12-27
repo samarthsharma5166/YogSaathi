@@ -67,6 +67,55 @@ test("classifyTrialWebhookAction maps English and Hindi template buttons accurat
     assert.equal(classifyTrialWebhookAction({ buttonText: "Hello how are you?" }), null);
 });
 
+test("processChatMitraWebhookEvent handles real ChatMitra template_button View Details payload", async () => {
+    const sentDetails = [];
+    const realChatMitraPayload = {
+        event: "message.received",
+        replyId: "View Details",
+        message_id: "wamid.HBgMOTE4MDc3OTg5ODU2FQIAEhgUM0IwQzM3NDA0NTU3M0YwREUyMTcA",
+        direction: "inbound",
+        from: "918077989856",
+        to: "919910433340",
+        contact: { name: "Samarth sharma", wa_id: "918077989856" },
+        context: { message_id: "wamid.ctx", from: "919910433340" },
+        message: {
+            type: "button",
+            button: "View Details",
+            template_button: {
+                id: "View Details",
+                id_source: "unresolved",
+                payload: "View Details",
+                text: "View Details",
+                index: null,
+                template_name: "yoga_wt_loss_info",
+                template_language: null,
+            },
+        },
+    };
+
+    const mockDb = {
+        user: {
+            findFirst: async () => ({
+                id: "u-samarth",
+                name: "Samarth Sharma",
+                phoneNumber: "8077989856",
+                role: "ADMIN",
+                referralCode: "sam-1",
+                referralPoints: 0,
+            }),
+        },
+    };
+
+    const res = await processChatMitraWebhookEvent(realChatMitraPayload, {
+        db: mockDb,
+        sendWeightLossDetailsFn: async (phone, name) => sentDetails.push({ phone, name }),
+    });
+
+    assert.equal(res.handled, true);
+    assert.equal(res.action, "WEIGHT_LOSS_VIEW_DETAILS");
+    assert.deepEqual(sentDetails, [{ phone: "8077989856", name: "Samarth Sharma" }]);
+});
+
 test("processChatMitraWebhookEvent handles Hindi template confirmations and referral sharing", async () => {
     const state = {
         user: {

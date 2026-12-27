@@ -121,6 +121,10 @@ export function extractWebhookDetails(payload = {}) {
         payload.from ||
         "";
 
+    const templateBtn =
+        (typeof data.message?.template_button === "object" && data.message?.template_button) ||
+        (typeof data.template_button === "object" && data.template_button) ||
+        {};
     const buttonObj =
         (typeof data.message?.button === "object" && data.message?.button) ||
         (typeof data.button === "object" && data.button) ||
@@ -136,6 +140,8 @@ export function extractWebhookDetails(payload = {}) {
     const replyId = String(
         data.replyId ||
         data.reply_id ||
+        templateBtn?.id ||
+        templateBtn?.payload ||
         buttonObj?.payload ||
         buttonObj?.id ||
         interactiveReply?.id ||
@@ -144,13 +150,21 @@ export function extractWebhookDetails(payload = {}) {
     ).trim();
 
     const buttonText = String(
-        (typeof data.button === "string" ? data.button : buttonObj?.text) ||
+        (typeof data.message?.button === "string" ? data.message.button : buttonObj?.text) ||
+        (typeof data.button === "string" ? data.button : "") ||
+        templateBtn?.text ||
         interactiveReply?.title ||
         data.message?.text?.body ||
         (typeof data.message?.text === "string" ? data.message.text : "") ||
         data.message?.body ||
         data.text ||
         data.body ||
+        ""
+    ).trim();
+
+    const templateName = String(
+        templateBtn?.template_name ||
+        data.message?.template?.name ||
         ""
     ).trim();
 
@@ -174,6 +188,7 @@ export function extractWebhookDetails(payload = {}) {
         senderPhone: String(senderPhone).trim(),
         replyId,
         buttonText,
+        templateName,
         contextMessageId,
         wamid,
     };
@@ -182,9 +197,10 @@ export function extractWebhookDetails(payload = {}) {
 /**
  * Maps inbound button payload / label text cleanly to a domain action (English & Hindi).
  */
-export function classifyTrialWebhookAction({ replyId = "", buttonText = "" }) {
+export function classifyTrialWebhookAction({ replyId = "", buttonText = "", templateName = "" }) {
     const idNorm = replyId.trim().toLowerCase();
     const labelNorm = buttonText.trim().toLowerCase();
+    const tplNorm = templateName.trim().toLowerCase();
 
     // 1. Invite Friends & Relatives (English + Hindi)
     if (
@@ -226,16 +242,19 @@ export function classifyTrialWebhookAction({ replyId = "", buttonText = "" }) {
 
     // 4. Weight Loss Flow
     if (
+        tplNorm === "yoga_wt_loss_info" ||
         idNorm.includes("yoga_wt_loss_info") ||
         idNorm === "weight_loss_view_details" ||
-        labelNorm.includes("view details")
+        labelNorm.includes("view details") ||
+        idNorm.includes("view details")
     ) {
         return "WEIGHT_LOSS_VIEW_DETAILS";
     }
 
     if (
         idNorm === "weight_loss_view_price" ||
-        labelNorm.includes("view price details")
+        labelNorm.includes("view price details") ||
+        idNorm.includes("view price details")
     ) {
         return "WEIGHT_LOSS_VIEW_PRICE";
     }
@@ -310,6 +329,8 @@ export async function processChatMitraWebhookEvent(
         db = prisma,
         sendAcceptedFn = sendTrial2027AcceptedMessage,
         sendReferralShareFn = sendTrial2027ReferralShareMessage,
+        sendWeightLossDetailsFn = sendWeightLossDetailsMessage,
+        sendWeightLossPricingFn = sendWeightLossPricingMessage,
         baseUrl = process.env.CLASS_BASE_URL || "https://yogsaathi.com",
     } = {}
 ) {
@@ -378,14 +399,14 @@ export async function processChatMitraWebhookEvent(
     if (action === "WEIGHT_LOSS_VIEW_DETAILS") {
         const targetPhone = user?.phoneNumber || details.senderPhone;
         const displayName = user?.name || payload?.contact?.name || payload?.data?.contact?.name || "Friend";
-        await sendWeightLossDetailsMessage(targetPhone, displayName);
+        await sendWeightLossDetailsFn(targetPhone, displayName);
         return { handled: true, action, userId: user?.id || null };
     }
 
     if (action === "WEIGHT_LOSS_VIEW_PRICE") {
         const targetPhone = user?.phoneNumber || details.senderPhone;
         const displayName = user?.name || payload?.contact?.name || payload?.data?.contact?.name || "Friend";
-        await sendWeightLossPricingMessage(targetPhone, displayName);
+        await sendWeightLossPricingFn(targetPhone, displayName);
         return { handled: true, action, userId: user?.id || null };
     }
 
