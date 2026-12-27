@@ -240,21 +240,27 @@ export function classifyTrialWebhookAction({ replyId = "", buttonText = "", temp
         return "DECLINE";
     }
 
-    // 4. Weight Loss Flow
+    // 4. Weight Loss Flow (English & Hindi)
     if (
         tplNorm === "yoga_wt_loss_info" ||
+        tplNorm === "yoga_wt_loss_info_hindi" ||
         idNorm.includes("yoga_wt_loss_info") ||
         idNorm === "weight_loss_view_details" ||
         labelNorm.includes("view details") ||
-        idNorm.includes("view details")
+        idNorm.includes("view details") ||
+        labelNorm.includes("अधिक जानकारी") ||
+        idNorm.includes("अधिक जानकारी")
     ) {
         return "WEIGHT_LOSS_VIEW_DETAILS";
     }
 
     if (
         idNorm === "weight_loss_view_price" ||
+        idNorm === "weight_loss_view_price_hi" ||
         labelNorm.includes("view price details") ||
-        idNorm.includes("view price details")
+        idNorm.includes("view price details") ||
+        labelNorm.includes("कीमत देखें") ||
+        idNorm.includes("कीमत देखें")
     ) {
         return "WEIGHT_LOSS_VIEW_PRICE";
     }
@@ -313,10 +319,12 @@ async function findTargetInvite(db, userId, contextMessageId) {
  * Determines whether the response should be sent in Hindi or English.
  */
 function resolveReplyLanguage(invite, details) {
+    const tpl = String(details.templateName || "").toLowerCase();
+    const id = String(details.replyId || "").toLowerCase();
+    const text = String(details.buttonText || "");
     if (invite?.templateName === "14_days_free_yoga_2027_hindi") return "hi";
-    if (String(details.replyId || "").toLowerCase().includes("_hi")) return "hi";
-    if (String(details.replyId || "").toLowerCase().includes("hindi")) return "hi";
-    if (/[\u0900-\u097F]/.test(String(details.buttonText || ""))) return "hi";
+    if (tpl.includes("hindi") || id.includes("_hi") || id.includes("hindi")) return "hi";
+    if (/[\u0900-\u097F]/.test(text) || /[\u0900-\u097F]/.test(id)) return "hi";
     return "en";
 }
 
@@ -399,15 +407,17 @@ export async function processChatMitraWebhookEvent(
     if (action === "WEIGHT_LOSS_VIEW_DETAILS") {
         const targetPhone = user?.phoneNumber || details.senderPhone;
         const displayName = user?.name || payload?.contact?.name || payload?.data?.contact?.name || "Friend";
-        await sendWeightLossDetailsFn(targetPhone, displayName);
-        return { handled: true, action, userId: user?.id || null };
+        const weightLossLang = resolveReplyLanguage(null, details);
+        await sendWeightLossDetailsFn(targetPhone, displayName, weightLossLang);
+        return { handled: true, action, language: weightLossLang, userId: user?.id || null };
     }
 
     if (action === "WEIGHT_LOSS_VIEW_PRICE") {
         const targetPhone = user?.phoneNumber || details.senderPhone;
         const displayName = user?.name || payload?.contact?.name || payload?.data?.contact?.name || "Friend";
-        await sendWeightLossPricingFn(targetPhone, displayName);
-        return { handled: true, action, userId: user?.id || null };
+        const weightLossLang = resolveReplyLanguage(null, details);
+        await sendWeightLossPricingFn(targetPhone, displayName, weightLossLang);
+        return { handled: true, action, language: weightLossLang, userId: user?.id || null };
     }
 
     if (!user) {

@@ -64,6 +64,9 @@ test("classifyTrialWebhookAction maps English and Hindi template buttons accurat
     assert.equal(classifyTrialWebhookAction({ buttonText: "View Price Details" }), "WEIGHT_LOSS_VIEW_PRICE");
     assert.equal(classifyTrialWebhookAction({ replyId: "WEIGHT_LOSS_VIEW_PRICE" }), "WEIGHT_LOSS_VIEW_PRICE");
 
+    assert.equal(classifyTrialWebhookAction({ buttonText: "अधिक जानकारी", templateName: "yoga_wt_loss_info_hindi" }), "WEIGHT_LOSS_VIEW_DETAILS");
+    assert.equal(classifyTrialWebhookAction({ buttonText: "कीमत देखें", replyId: "WEIGHT_LOSS_VIEW_PRICE_HI" }), "WEIGHT_LOSS_VIEW_PRICE");
+
     assert.equal(classifyTrialWebhookAction({ buttonText: "Hello how are you?" }), null);
 });
 
@@ -108,12 +111,70 @@ test("processChatMitraWebhookEvent handles real ChatMitra template_button View D
 
     const res = await processChatMitraWebhookEvent(realChatMitraPayload, {
         db: mockDb,
-        sendWeightLossDetailsFn: async (phone, name) => sentDetails.push({ phone, name }),
+        sendWeightLossDetailsFn: async (phone, name, lang) => sentDetails.push({ phone, name, lang }),
     });
 
     assert.equal(res.handled, true);
     assert.equal(res.action, "WEIGHT_LOSS_VIEW_DETAILS");
-    assert.deepEqual(sentDetails, [{ phone: "8077989856", name: "Samarth Sharma" }]);
+    assert.equal(res.language, "en");
+    assert.deepEqual(sentDetails, [{ phone: "8077989856", name: "Samarth Sharma", lang: "en" }]);
+});
+
+test("processChatMitraWebhookEvent handles Hindi Weight Loss flow (अधिक जानकारी -> कीमत देखें)", async () => {
+    const sentDetails = [];
+    const sentPrices = [];
+    const mockDb = {
+        user: { findFirst: async () => null }, // Verify leads not in User table also work
+    };
+
+    const detailsRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            replyId: "अधिक जानकारी",
+            from: "919876543210",
+            contact: { name: "Priya", wa_id: "919876543210" },
+            message: {
+                type: "button",
+                button: "अधिक जानकारी",
+                template_button: {
+                    id: "अधिक जानकारी",
+                    text: "अधिक जानकारी",
+                    template_name: "yoga_wt_loss_info_hindi",
+                },
+            },
+        },
+        {
+            db: mockDb,
+            sendWeightLossDetailsFn: async (phone, name, lang) => sentDetails.push({ phone, name, lang }),
+        }
+    );
+
+    assert.equal(detailsRes.handled, true);
+    assert.equal(detailsRes.action, "WEIGHT_LOSS_VIEW_DETAILS");
+    assert.equal(detailsRes.language, "hi");
+    assert.deepEqual(sentDetails, [{ phone: "919876543210", name: "Priya", lang: "hi" }]);
+
+    const priceRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "919876543210",
+            contact: { name: "Priya", wa_id: "919876543210" },
+            message: {
+                interactive: {
+                    button_reply: { id: "WEIGHT_LOSS_VIEW_PRICE_HI", title: "कीमत देखें" },
+                },
+            },
+        },
+        {
+            db: mockDb,
+            sendWeightLossPricingFn: async (phone, name, lang) => sentPrices.push({ phone, name, lang }),
+        }
+    );
+
+    assert.equal(priceRes.handled, true);
+    assert.equal(priceRes.action, "WEIGHT_LOSS_VIEW_PRICE");
+    assert.equal(priceRes.language, "hi");
+    assert.deepEqual(sentPrices, [{ phone: "919876543210", name: "Priya", lang: "hi" }]);
 });
 
 test("processChatMitraWebhookEvent handles Hindi template confirmations and referral sharing", async () => {

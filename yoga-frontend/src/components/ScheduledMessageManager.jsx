@@ -294,9 +294,12 @@ const templateName = [
         ]
     },
     {
-       
         name: "yoga_wt_loss_info",
-        inputs:[]
+        inputs: []
+    },
+    {
+        name: "yoga_wt_loss_info_hindi",
+        inputs: []
     }
 ];
 

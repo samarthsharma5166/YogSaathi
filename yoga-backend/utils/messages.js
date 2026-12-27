@@ -3729,7 +3729,7 @@ export const yoga_wt_loss_info = (number,name) =>{
                                 {
                                     "type": "image",
                                     "image": {
-                                        "link": "https://cdn.chatmitra.com/images/1755668233917_logomain.png"
+                                        "link": "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-27%20at%2019.04.21_1798390130935.jpeg"
                                     }
                                 }
                             ]
@@ -3753,59 +3753,108 @@ export const yoga_wt_loss_info = (number,name) =>{
 }
 
 
+const WEIGHT_LOSS_POSTER_IMAGE = "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-27%20at%2019.04.21_1798390130935.jpeg";
+
 /**
- * Weight Loss Message 2: Sent when user clicks "View Details" on yoga_wt_loss_info.
+ * Weight Loss Message 2: Sent when user clicks "View Details" / "अधिक जानकारी".
  */
-export const sendWeightLossDetailsMessage = (number, name) => {
-    const bodyText = [
-        `🌸 YogSaathi – Only for Women 🌸`,
-        `*Special Weight Loss & Fat Reduction Program*`,
-        `A focused yoga program to support your weight loss journey.`,
-        `*Program Highlights*`,
-        `🧘 1 Month (12 Live Classes)`,
-        `     3 Months (36 Live Classes)`,
-        `     6 Months (72 Live Classes)`,
-        `👭 Small batches of 8–12 women`,
-        `💻 Live on Zoom`,
-        `🤝 Direct interaction with your Yoga Teacher`,
-        `Add-on Benefits of 3 & 6 Months Plans-`,
-        `✨ Special yoga demonstrations`,
-        `🥗 Dietician webinars`,
-        `Our Approach`,
-        `Yoga Practice + Expert Guidance + Consistency`,
-        `Tap below to see the price details 👇`,
-    ].join("\n");
+export const sendWeightLossDetailsMessage = (number, name, language = "en") => {
+    const isHindi = language === "hi";
+    const bodyText = isHindi
+        ? [
+            `🌸 YogSaathi – केवल महिलाओं के लिए 🌸`,
+            ``,
+            `*वज़न घटाने और फैट कम करने का विशेष कार्यक्रम*`,
+            `वज़न घटाने की आपकी यात्रा में साथ देने वाला विशेष योग कार्यक्रम।`,
+            ``,
+            `*कार्यक्रम की विशेषताएँ*`,
+            `🧘 1 महीना - 12 लाइव योग कक्षाएँ`,
+            `      3 महीने - 36 लाइव योग कक्षाएँ`,
+            `      6 महीने - 72 लाइव योग कक्षाएँ`,
+            `👭 8–12 महिलाओं के छोटे बैच`,
+            `💻 Zoom पर लाइव`,
+            `🤝 योग शिक्षक से सीधा संवाद`,
+            `✨ विशेष योग प्रदर्शन*`,
+            `🥗 डाइटीशियन वेबिनार*`,
+            ``,
+            `*हमारा तरीका*`,
+            `योग अभ्यास + विशेषज्ञ मार्गदर्शन + निरंतरता`,
+            `_*3 और 6 महीने के प्लान के साथ_`,
+            ``,
+            `कीमत की जानकारी के लिए नीचे टैप करें 👇`,
+        ].join("\n")
+        : [
+            `🌸 YogSaathi – Only for Women 🌸`,
+            `*Special Weight Loss & Fat Reduction Program*`,
+            `A focused yoga program to support your weight loss journey.`,
+            `*Program Highlights*`,
+            `🧘 1 Month (12 Live Classes)`,
+            `     3 Months (36 Live Classes)`,
+            `     6 Months (72 Live Classes)`,
+            `👭 Small batches of 8–12 women`,
+            `💻 Live on Zoom`,
+            `🤝 Direct interaction with your Yoga Teacher`,
+            `Add-on Benefits of 3 & 6 Months Plans-`,
+            `✨ Special yoga demonstrations`,
+            `🥗 Dietician webinars`,
+            `Our Approach`,
+            `Yoga Practice + Expert Guidance + Consistency`,
+            `Tap below to see the price details 👇`,
+        ].join("\n");
 
     return sendChatMitraInteractiveButton(
         number,
         name,
         bodyText,
-        "WEIGHT_LOSS_VIEW_PRICE",
-        "View Price Details",
-        "https://cdn.chatmitra.com/images/1755668233917_logomain.png"
+        isHindi ? "WEIGHT_LOSS_VIEW_PRICE_HI" : "WEIGHT_LOSS_VIEW_PRICE",
+        isHindi ? "कीमत देखें" : "View Price Details",
+        WEIGHT_LOSS_POSTER_IMAGE
     );
 };
 
 /**
- * Weight Loss Message 3: Sent when user clicks "View Price Details".
+ * Weight Loss Message 3: Sent when user clicks "View Price Details" / "कीमत देखें".
  */
-export const sendWeightLossPricingMessage = (number, name) => {
-    const bodyText = [
-        `🌸 YOGSAATHI 🌸`,
-        `SPECIAL WEIGHT LOSS & FAT REDUCTION PROGRAM`,
-        `EXCLUSIVELY FOR WOMEN`,
-        `*Choose Your Plan* 🌸`,
-        ``,
-        `*Monthly: ₹1,500*`,
-        `12 classes`,
-        `⭐ *Quarterly: ₹4,200* (Save ₹300)`,
-        `36 classes + 1 dietician session + 1 yoga demo`,
-        `⭐ *Half-Yearly: ₹8,000* (Save ₹1,000)`,
-        `72 classes + 2 dietician sessions + 2 yoga demos`,
-        `Get a Free Yoga Mat with Half Yearly Plan( Valid till 04.01.27)`,
-        `Dietician sessions are group webinars. Individual diet plans are not included.`,
-        `👇Tap *JOIN* to reserve your seat.`,
-    ].join("\n");
+export const sendWeightLossPricingMessage = (number, name, language = "en") => {
+    const isHindi = language === "hi";
+    const bodyText = isHindi
+        ? [
+            `🌸 YogSaathi 🌸`,
+            `*वज़न घटाने और फैट कम करने का विशेष कार्यक्रम*`,
+            `*केवल महिलाओं के लिए*`,
+            ``,
+            `*अपना प्लान चुनें* 🌸`,
+            ``,
+            `*मासिक: ₹1,500*`,
+            `12 कक्षाएँ`,
+            ``,
+            `⭐ *तिमाही: ₹4,200* (₹300 की बचत)`,
+            `36 कक्षाएँ + 1 डाइटीशियन सत्र + 1 योग प्रदर्शन`,
+            ``,
+            `⭐ *छमाही: ₹8,000* (₹1,000 की बचत)`,
+            `72 कक्षाएँ + 2 डाइटीशियन सत्र + 2 योग प्रदर्शन`,
+            ``,
+            `- 6 महीने के प्लान के साथ 1 योगा मैट मुफ़्त`,
+            `(ऑफ़र 04.01.2027 तक मान्य)`,
+            ``,
+            `डाइटीशियन सत्र सामूहिक वेबिनार हैं। व्यक्तिगत डाइट प्लान शामिल नहीं है।`,
+        ].join("\n")
+        : [
+            `🌸 YOGSAATHI 🌸`,
+            `SPECIAL WEIGHT LOSS & FAT REDUCTION PROGRAM`,
+            `EXCLUSIVELY FOR WOMEN`,
+            `*Choose Your Plan* 🌸`,
+            ``,
+            `*Monthly: ₹1,500*`,
+            `12 classes`,
+            `⭐ *Quarterly: ₹4,200* (Save ₹300)`,
+            `36 classes + 1 dietician session + 1 yoga demo`,
+            `⭐ *Half-Yearly: ₹8,000* (Save ₹1,000)`,
+            `72 classes + 2 dietician sessions + 2 yoga demos`,
+            `Get a Free Yoga Mat with Half Yearly Plan( Valid till 04.01.27)`,
+            `Dietician sessions are group webinars. Individual diet plans are not included.`,
+            `👇Tap *JOIN* to reserve your seat.`,
+        ].join("\n");
 
     return postChatMitraMessage({
         recipient_mobile_number: number,
@@ -3818,13 +3867,13 @@ export const sendWeightLossPricingMessage = (number, name) => {
                         type: "cta_url",
                         header: {
                             type: "image",
-                            image: { link: "https://cdn.chatmitra.com/images/1755668233917_logomain.png" }
+                            image: { link: WEIGHT_LOSS_POSTER_IMAGE }
                         },
                         body: { text: bodyText },
                         action: {
                             name: "cta_url",
                             parameters: {
-                                display_text: "Join Now",
+                                display_text: isHindi ? "अभी जुड़ें" : "Join Now",
                                 url: "https://yogsaathi.com/yogacare/small-groups"
                             }
                         }
@@ -3835,3 +3884,44 @@ export const sendWeightLossPricingMessage = (number, name) => {
         customer_name: name
     });
 };
+
+
+export const yoga_wt_loss_info_hindi = (number,name)=>{
+    return postChatMitraMessage(
+        {
+            "recipient_mobile_number": number,
+            "messages": [
+                {
+                    "kind": "template",
+                    "template": {
+                        "name": "yoga_wt_loss_info_hindi",
+                        "language": "hi",
+                        "components": [
+                            {
+                                "type": "header",
+                                "parameters": [
+                                    {
+                                        "type": "image",
+                                        "image": {
+                                            "link": "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-27%20at%2019.04.21_1798390130935.jpeg"
+                                        }
+                                    }
+                                ]
+                            },
+                            {
+                                "type": "body",
+                                "parameters": [
+                                    {
+                                        "type": "text",
+                                        "text": name
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ],
+            "customer_name": name
+        
+    })
+}
