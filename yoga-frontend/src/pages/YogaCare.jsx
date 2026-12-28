@@ -359,6 +359,62 @@ const YogaCare = ({ participantMode = "individual" }) => {
               </div>
               
 
+              {/* Selector Section */}
+              <div className="space-y-6">
+                <div className="text-center">
+                  <h2 className="text-xl md:text-2xl font-bold text-gray-900">
+                    🧘‍♀️ Please select the YogaCare Programe that suits your requirement:
+                  </h2>
+                  <p className="text-xs text-gray-500 mt-1">Select one focus area to proceed with registration.</p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {YOGA_CARE_PROGRAMS.map((program) => {
+                    const isSelected = selectedProgram?.id === program.id;
+                    return (
+                      <div
+                        key={program.id}
+                        onClick={() => handleSelectProgram(program)}
+                        className={`cursor-pointer bg-white border-2 rounded-2xl p-3 transition-all shadow-sm flex flex-col justify-between h-fit hover:scale-101 hover:shadow-md ${isSelected ? "border-[#3B6D11] bg-[#FAFDF6] ring-2 ring-[#3B6D11]/10" : "border-gray-100"
+                          }`}
+                      >
+                        <div className="flex gap-2 items-center">
+                          <div className="text-3xl">{program.emoji}</div>
+                          <h4 className="font-bold text-sm text-gray-900 leading-snug">{program.name}</h4>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-xs font-semibold self-center mt-0">
+                          <div
+                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${isSelected ? "bg-[#3B6D11] border-[#3B6D11]" : "border-gray-300"
+                              }`}
+                          >
+                            {isSelected && <Check className="w-2.5 h-2.5 text-white" strokeWidth={4} />}
+                          </div>
+                          <span className={isSelected ? "text-[#3B6D11]" : "text-gray-400"}>
+                            {isSelected ? "Selected" : "Select"}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="text-center pt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <button
+                    onClick={proceedToStep2}
+                    className="inline-flex items-center gap-2 bg-[#3B6D11] hover:bg-[#2d540d] text-white font-bold py-3 px-8 rounded-full shadow-md shadow-[#3B6D11]/10 hover:shadow-lg transition cursor-pointer text-sm"
+                  >
+                    Continue to Registration <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/yogacare/pricing?type=${participantMode}`)}
+                    className="inline-flex items-center gap-1.5 bg-white hover:bg-gray-50 text-[#3B6D11] border border-[#a3c97a] font-bold py-3 px-6 rounded-full shadow-xs transition cursor-pointer text-sm"
+                  >
+                    View Complete Pricing & Installment Guide <ExternalLink className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
               {/* Program Details Callout */}
               <div className="bg-white/80 border border-[#a3c97a]/20 rounded-2xl p-6 md:p-8 space-y-4">
                 <h3 className="text-lg font-bold text-[#27500a] flex items-center gap-2">
@@ -420,62 +476,6 @@ const YogaCare = ({ participantMode = "individual" }) => {
                   ✨ Personalised Yoga. Individual Attention. Your Wellness Journey.
                 </p>
 
-              </div>
-
-              {/* Selector Section */}
-              <div className="space-y-6">
-                <div className="text-center">
-                  <h2 className="text-xl md:text-2xl font-bold text-gray-900">
-                    🧘‍♀️ Please select the YogaCare Programe that suits your requirement:
-                  </h2>
-                  <p className="text-xs text-gray-500 mt-1">Select one focus area to proceed with registration.</p>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {YOGA_CARE_PROGRAMS.map((program) => {
-                    const isSelected = selectedProgram?.id === program.id;
-                    return (
-                      <div
-                        key={program.id}
-                        onClick={() => handleSelectProgram(program)}
-                        className={`cursor-pointer bg-white border-2 rounded-2xl p-3 transition-all shadow-sm flex flex-col justify-between h-fit hover:scale-101 hover:shadow-md ${isSelected ? "border-[#3B6D11] bg-[#FAFDF6] ring-2 ring-[#3B6D11]/10" : "border-gray-100"
-                          }`}
-                      >
-                        <div className="flex gap-2 items-center">
-                          <div className="text-3xl">{program.emoji}</div>
-                          <h4 className="font-bold text-sm text-gray-900 leading-snug">{program.name}</h4>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-xs font-semibold self-center mt-0">
-                          <div
-                            className={`w-4 h-4 rounded-full border flex items-center justify-center ${isSelected ? "bg-[#3B6D11] border-[#3B6D11]" : "border-gray-300"
-                              }`}
-                          >
-                            {isSelected && <Check className="w-2.5 h-2.5 text-white" strokeWidth={4} />}
-                          </div>
-                          <span className={isSelected ? "text-[#3B6D11]" : "text-gray-400"}>
-                            {isSelected ? "Selected" : "Select"}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="text-center pt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-                  <button
-                    onClick={proceedToStep2}
-                    className="inline-flex items-center gap-2 bg-[#3B6D11] hover:bg-[#2d540d] text-white font-bold py-3 px-8 rounded-full shadow-md shadow-[#3B6D11]/10 hover:shadow-lg transition cursor-pointer text-sm"
-                  >
-                    Continue to Registration <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/yogacare/pricing?type=${participantMode}`)}
-                    className="inline-flex items-center gap-1.5 bg-white hover:bg-gray-50 text-[#3B6D11] border border-[#a3c97a] font-bold py-3 px-6 rounded-full shadow-xs transition cursor-pointer text-sm"
-                  >
-                    View Complete Pricing & Installment Guide <ExternalLink className="w-3.5 h-3.5" />
-                  </button>
-                </div>
               </div>
              
             </motion.div>
