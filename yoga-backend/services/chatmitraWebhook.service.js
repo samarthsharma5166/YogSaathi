@@ -317,14 +317,41 @@ async function findTargetInvite(db, userId, contextMessageId) {
 
 /**
  * Determines whether the response should be sent in Hindi or English.
+ * Checks explicit template/button signals from the incoming webhook event first,
+ * falling back to the matched TrialRestartInvite record only when the reply itself
+ * carries no language signal (e.g. an unbound raw button or ambiguous text).
  */
 function resolveReplyLanguage(invite, details) {
-    const tpl = String(details.templateName || "").toLowerCase();
-    const id = String(details.replyId || "").toLowerCase();
-    const text = String(details.buttonText || "");
-    if (invite?.templateName === "14_days_free_yoga_2027_hindi") return "hi";
+    const tpl = String(details.templateName || "").trim().toLowerCase();
+    const id = String(details.replyId || "").trim().toLowerCase();
+    const text = String(details.buttonText || "").trim();
+    const textLower = text.toLowerCase();
+
     if (tpl.includes("hindi") || id.includes("_hi") || id.includes("hindi")) return "hi";
     if (/[\u0900-\u097F]/.test(text) || /[\u0900-\u097F]/.test(id)) return "hi";
+
+    if (
+        tpl === "14_days_free_yoga_2027" ||
+        tpl === "yoga_wt_loss_info" ||
+        id === "invite_friends_relatives_2027" ||
+        id === "weight_loss_view_price" ||
+        id === "restart_trial_yes" ||
+        id === "yes_avail_trial" ||
+        id.startsWith("14_days_free_yoga_2027_qr_") ||
+        [
+            "invite friends",
+            "invite friends & relatives",
+            "want to avail",
+            "yes, i want to avail",
+            "view details",
+            "view price details",
+            "not interested",
+        ].includes(textLower)
+    ) {
+        return "en";
+    }
+
+    if (invite?.templateName === "14_days_free_yoga_2027_hindi") return "hi";
     return "en";
 }
 

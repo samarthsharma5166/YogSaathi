@@ -390,3 +390,79 @@ test("processChatMitraWebhookEvent binds wamid, activates 14-day trial once, and
         "https://yogsaathi.com/auth/register?ref=aarav-abc123&refferal_count=2&name=Aarav"
     );
 });
+
+test("processChatMitraWebhookEvent honors English Invite Friends button even when latest TrialRestartInvite is Hindi", async () => {
+    const referralMsgs = [];
+    const latestHindiInvite = {
+        id: "inv-hi-latest",
+        userId: "user-dual-1",
+        phoneNumber: "8077989856",
+        templateName: "14_days_free_yoga_2027_hindi",
+        wamid: "wamid.hi.template1",
+        trialStartDate: new Date("2027-01-04T01:00:00+05:30"),
+        status: "ACCEPTED",
+        subscriptionId: "sub-1",
+    };
+
+    const mockDb = {
+        user: {
+            findFirst: async () => ({
+                id: "user-dual-1",
+                name: "Samarth",
+                phoneNumber: "8077989856",
+                referralCode: "samarth-bc868c",
+                referralPoints: 0,
+            }),
+        },
+        trialRestartInvite: {
+            findFirst: async () => latestHindiInvite,
+            update: async ({ data }) => ({ ...latestHindiInvite, ...data }),
+        },
+    };
+
+    const enShareRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "918077989856",
+            context: { message_id: "wamid.raw.chat2.not.in.db" },
+            message: {
+                interactive: {
+                    button_reply: { id: "INVITE_FRIENDS_RELATIVES_2027", title: "Invite Friends" },
+                },
+            },
+        },
+        {
+            db: mockDb,
+            sendReferralShareFn: async (msg) => referralMsgs.push(msg),
+            baseUrl: "https://yogsaathi.com",
+        }
+    );
+
+    assert.equal(enShareRes.handled, true);
+    assert.equal(enShareRes.action, "INVITE_RELATIVES");
+    assert.equal(enShareRes.language, "en");
+    assert.equal(referralMsgs[0].language, "en");
+
+    const hiShareRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "918077989856",
+            context: { message_id: "wamid.raw.chat2.hindi.not.in.db" },
+            message: {
+                interactive: {
+                    button_reply: { id: "INVITE_FRIENDS_RELATIVES_2027_HI", title: "आमंत्रित करें" },
+                },
+            },
+        },
+        {
+            db: mockDb,
+            sendReferralShareFn: async (msg) => referralMsgs.push(msg),
+            baseUrl: "https://yogsaathi.com",
+        }
+    );
+
+    assert.equal(hiShareRes.handled, true);
+    assert.equal(hiShareRes.action, "INVITE_RELATIVES");
+    assert.equal(hiShareRes.language, "hi");
+    assert.equal(referralMsgs[1].language, "hi");
+});
