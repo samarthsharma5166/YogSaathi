@@ -157,7 +157,7 @@ const CheckoutPage = () => {
                 key: order.key,
                 amount: order.amount,
                 currency: order.currency,
-                name: "Yoga Everyday",
+                name: "YogSaathi Nitya",
                 description: `${plan.name} Plan`,
                 order_id: order.orderId,
                 prefill: {
@@ -237,7 +237,7 @@ const CheckoutPage = () => {
                         <Info className="w-5 h-5" />
                     </div>
                     <h1 className="text-lg font-bold text-gray-900">Plan Not Found</h1>
-                    <p className="text-gray-500 text-xs">The membership plan you are trying to purchase could not be retrieved. Please check your link or select a plan from the pricing table.</p>
+                    <p className="text-gray-500 text-xs">The YogSaathi Nitya plan you are trying to purchase could not be retrieved. Please check your link or select a plan from the pricing table.</p>
                     <button 
                         onClick={() => navigate("/price")}
                         className="inline-flex items-center gap-2 text-xs font-bold text-[#3B6D11] hover:underline"
@@ -481,8 +481,9 @@ const CheckoutPage = () => {
                                     <span className="bg-[#EAF3DE] text-[#3B6D11] text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
                                         Your Selection
                                     </span>
-                                    <h1 className="text-lg font-extrabold text-[#27500a] mt-1 leading-tight font-serif">Yoga Everyday</h1>
-                                    <p className="text-xs font-semibold text-gray-500 mt-0.5">{plan.duration} {plan.duration > 1 ? "Months" : "Month"} Plan</p>
+                                    <h1 className="text-lg font-extrabold text-[#27500a] mt-1 leading-tight font-serif">🌸 YogSaathi Nitya 🌸</h1>
+                                    <p className="text-[11px] font-semibold text-[#3B6D11]">नित्य योग, स्वस्थ जीवन</p>
+                                    <p className="text-xs font-semibold text-gray-500 mt-0.5">{plan.duration} {plan.duration > 1 ? "Months" : "Month"} Plan • 365 Days • 7 Daily Slots • 45 Min</p>
                                 </div>
                                 <div className="text-right">
                                     <span className="text-[10px] text-gray-400 block font-semibold">Total Due</span>

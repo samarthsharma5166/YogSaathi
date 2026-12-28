@@ -170,7 +170,7 @@ const TrialInterestPage = () => {
                         onClick={() => navigate("/price")}
                         className="bg-white border border-emerald-300 text-[#1D4735] text-xs font-bold px-3.5 py-2 rounded-lg hover:bg-emerald-100 transition cursor-pointer"
                       >
-                        Explore Membership Plans
+                        Explore YogSaathi Nitya Plans
                       </button>
                     </div>
                   </div>

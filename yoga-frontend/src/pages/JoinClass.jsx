@@ -112,7 +112,7 @@ const JoinClass = () => {
                                     <span>⚠️</span> Free Trial Ended
                                 </h2>
                                 <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-                                    Your 14-day free trial has expired. To continue enjoying daily live interactive yoga sessions with expert instructors, please choose a membership plan.
+                                    Your 14-day free trial has expired. To continue enjoying daily live interactive yoga sessions with expert instructors, please choose a YogSaathi Nitya plan.
                                 </p>
                             </div>
 
@@ -139,7 +139,7 @@ const JoinClass = () => {
                                     to="/price"
                                     className="w-full group inline-flex items-center justify-center gap-2 bg-gradient-to-r from-[#27500a] via-[#3B6D11] to-[#27500a] hover:from-[#1e3e08] hover:to-[#2e570c] text-white font-bold py-3.5 px-6 rounded-xl shadow-lg shadow-emerald-900/15 hover:shadow-xl transition-all duration-200 transform hover:scale-[1.01]"
                                 >
-                                    <span>View Membership Plans (प्लान देखें)</span>
+                                    <span>View YogSaathi Nitya Plans (प्लान देखें)</span>
                                     <FiArrowRight className="text-lg group-hover:translate-x-1 transition-transform" />
                                 </Link>
                             </div>

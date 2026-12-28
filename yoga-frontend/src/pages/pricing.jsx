@@ -369,26 +369,34 @@ const Pricing = () => {
   return (
     <div className="min-h-screen bg-[#FAF8F5] py-6 px-4 md:px-6 text-[#1C2623] font-sans flex flex-col justify-center">
       <SEO
-        title="Affordable Online Yoga Plans & Pricing | YogSaathi"
-        description="Transparent and affordable online yoga subscription plans. 7 daily flexible live slots (5:00 AM to 7:30 PM) with free nutritionist sessions and money-saving multi-month bonuses."
+        title="YogSaathi Nitya – Live Online Yoga Classes & Pricing | YogSaathi"
+        description="YogSaathi Nitya (नित्य योग, स्वस्थ जीवन): Live Online Yoga Classes — 365 Days • 7 Daily Slots • 45 Minutes. Together in Every Asana."
         canonical="/price"
-        keywords="online yoga pricing, yoga membership plans India, daily yoga classes cost, cheap yoga classes online, YogSaathi price"
+        keywords="YogSaathi Nitya, online yoga pricing, live online yoga classes India, daily yoga classes cost, 365 days yoga, YogSaathi price"
       />
       <div className="max-w-7xl mx-auto w-full">
         
         {/* Header Section */}
-        <div className="text-center mb-6">
-          <span className="inline-block bg-[#EAF3DE] text-[#27500a] text-xs font-bold px-3.5 py-1 rounded-full uppercase tracking-wider mb-2 border border-[#a3c97a]/30">
-            Membership Plans
-          </span>
-          <h1 className="text-3xl md:text-4xl font-extrabold text-[#27500a] tracking-tight mb-2">
-            Affordable Online Yoga Class Plans &amp; Pricing
+        <div className="text-center mb-6 space-y-2">
+          <h1 className="text-3xl md:text-4xl font-extrabold text-[#27500a] tracking-tight">
+            🌸 YOGSAATHI NITYA 🌸
           </h1>
-          <p className="text-gray-600 text-sm max-w-xl mx-auto">
-            Choose a plan that fits your lifestyle. Get daily guidance, personalized postures, and holistic wellness support.
+          <p className="text-lg md:text-xl font-bold text-[#3B6D11]">
+            नित्य योग, स्वस्थ जीवन
           </p>
-          <p className="text-2xl md:text-3xl max-w-xl mx-auto mt-2">
-            Thank you very much! <br/><span className="text-green-800 font-semibold">1000+</span> have done <span className="text-green-800 italic">yoga</span> with us.
+          <p className="text-sm md:text-base font-bold text-gray-800">
+            Live Online Yoga Classes
+          </p>
+          <div>
+            <span className="inline-block bg-[#EAF3DE] text-[#27500a] text-xs md:text-sm font-bold px-4 py-1 rounded-full border border-[#a3c97a]/40">
+              365 Days • 7 Daily Slots • 45 Minutes
+            </span>
+          </div>
+          <p className="text-gray-600 text-xs md:text-sm font-semibold italic">
+            YogSaathi – Together in Every Asana
+          </p>
+          <p className="text-2xl md:text-3xl max-w-xl mx-auto pt-2">
+            Thank you very much! <br /><span className="text-green-800 font-semibold">1500+</span> have done <span className="text-green-800 italic">yoga</span> with us.
           </p>
         </div>
 
@@ -629,7 +637,7 @@ const Pricing = () => {
             })
           ) : (
             <div className="col-span-full text-center py-8 text-gray-500 font-semibold">
-              Loading available membership plans...
+              Loading available YogSaathi Nitya plans...
             </div>
           )}
         </div>

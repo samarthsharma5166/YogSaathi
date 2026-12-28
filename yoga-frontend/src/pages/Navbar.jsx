@@ -95,7 +95,7 @@ const Navbar = () => {
     { name: "YogaCare – Small Groups", path: "/yogacare/small-groups" },
     { name: "YogaCare Pricing & Plans", path: "/yogacare/pricing" },
     { name: "Ashtanga Primary Series", path: "/ashtanga" },
-    { name: "Membership Plans", path: "/price" },
+    { name: "YogSaathi Nitya", path: "/price" },
     { name: "Milestone Certificates 🏆", path: "/certificate" },
     { name: "Join Free Trial Class", path: "/auth/register" }
   ];
@@ -202,7 +202,7 @@ const Navbar = () => {
                 to="/price"
                 className="text-center inline-flex items-center justify-center px-3.5 xl:px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-full hover:bg-blue-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 shrink-0"
               >
-                Membership Plans
+                YogSaathi Nitya
               </Link>
 
               {/* Yoga Care Dropdown */}
@@ -406,7 +406,7 @@ const Navbar = () => {
               onClick={closeMenu}
               className="w-full text-center inline-flex items-center justify-center px-6 py-2.5 text-sm font-semibold text-white bg-blue-600 rounded-full hover:bg-blue-700 transition-all duration-200"
             >
-              Membership Plans
+              YogSaathi Nitya
             </Link>
 
             {/* <Link

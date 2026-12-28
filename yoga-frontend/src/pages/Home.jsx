@@ -533,7 +533,7 @@ const HomePage = () => {
         {/* +++++++++++++ Feature section +++++++++++++ */}
         <div className="feature-section">
           <h4 style={{ color: "black" }} className="yoga-subtitle">
-            Membership Features
+            YogSaathi Nitya Features
           </h4>
           <h2 style={{ color: "black" }} className="yoga-title">
             Unlock Your Exclusive Benefits

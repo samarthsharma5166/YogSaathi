@@ -514,7 +514,7 @@ const CertificatePage = () => {
                 to="/price"
                 className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-green-700 text-white font-bold text-sm hover:from-emerald-700 hover:to-green-800 transition-all shadow-md flex items-center justify-center gap-2"
               >
-                <span>View Membership Plans</span>
+                <span>View YogSaathi Nitya Plans</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
               <button

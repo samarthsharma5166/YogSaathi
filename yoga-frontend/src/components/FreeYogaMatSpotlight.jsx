@@ -19,10 +19,10 @@ import freeYogaMatImg from "../assets/free_yoga_mat.jpg";
 const QUALIFYING_PATHS = [
   {
     id: "membership-12",
-    tabLabel: "12M Membership",
-    badge: "Best Value • Daily Live Yoga",
-    title: "12 Months Live Membership",
-    subtitle: "7 flexible daily slots (5:00 AM – 7:30 PM) + 3 Dietician Webinars + 3 Yoga Demos",
+    tabLabel: "12M YogSaathi Nitya",
+    badge: "Best Value • 365 Days Live Yoga",
+    title: "12 Months YogSaathi Nitya",
+    subtitle: "Live Online Yoga Classes • 365 Days • 7 Daily Slots (5:00 AM – 7:30 PM) • 45 Minutes + 3 Dietician Webinars + 3 Yoga Demos",
     ctaLabel: "Enroll & Claim Free Yoga Mat",
     route: "/price",
     icon: Award,
