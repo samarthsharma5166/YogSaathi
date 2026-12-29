@@ -281,10 +281,19 @@ export const hourlyJob = new CronJob('*/10 * * * *', async () => {
             //     // class_reminder_free_yoga_for_all(user.phoneNumber, user.name, link.link, yogaClass.focusArea);
             // })
 
-
+            const today = new Date();
+            const tommorow = new Date(today)
+            tommorow.setDate(tommorow.getDate() + 1);
+            const date = new Intl.DateTimeFormat("en-GB", {
+                timeZone: "Asia/Kolkata",
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+            }).format(tommorow);
+            
             for (const user of users) {
                 try {
-                    await class_reminder_free_yoga_for_all(user.phoneNumber, user.name, yogaClass.focusArea, user.referralCode, user.referralPoints);
+                    await class_reminder_free_yoga_for_all(user.phoneNumber, user.name, yogaClass.focusArea, user.referralCode, user.referralPoints,date);
                     await new Promise(resolve => setTimeout(resolve, 200));
                 } catch (error) {
                     console.error(`Error sending yogsaathi_class_attendance_reminder to ${user.phoneNumber}:`, error.message);

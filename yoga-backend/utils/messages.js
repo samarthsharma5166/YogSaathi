@@ -1320,8 +1320,17 @@ export const online_free_yoga_trial__joining_details = (number, name, link) => {
 
 }
 
+const CLASS_REMINDER_DATE_IMAGES = {
+    "30/12/2026": "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-29%20at%2012.16.12_1798531987062.jpeg",
+    "31/12/2026": "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-29%20at%2012.17.48_1798532159696.jpeg",
+    "01/01/2027": "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-29%20at%2012.17.48_1798532159696.jpeg",
+    "02/01/2027": "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-29%20at%2012.18.12_1798532246583.jpeg",
+    "03/01/2027": "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-29%20at%2012.23.53_1798532309273.jpeg",
+};
+
 // number, name, link, focusArea
-export const class_reminder_free_yoga_for_all = (number, name, focusArea, refferalCode, referralPoints) => {
+export const class_reminder_free_yoga_for_all = (number, name, focusArea, refferalCode, referralPoints,date) => {
+    const image = CLASS_REMINDER_DATE_IMAGES[date];
     axios.post("https://backend.chatmitra.com/api/client/send_template", {
         templateName: "class_reminder_free_yoga_for_all",
         language: "en",
@@ -1334,7 +1343,7 @@ export const class_reminder_free_yoga_for_all = (number, name, focusArea, reffer
                     {
                         "type": "image",
                         "image": {
-                            "link": "https://chatmitra.s3.ap-south-1.amazonaws.com/images/1755668233917_logomain.png"
+                            "link": image || "https://chatmitra.s3.ap-south-1.amazonaws.com/images/1755668233917_logomain.png"
                         }
                     }
                 ]
