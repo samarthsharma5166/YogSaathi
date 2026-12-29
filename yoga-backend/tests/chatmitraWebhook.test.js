@@ -466,3 +466,171 @@ test("processChatMitraWebhookEvent honors English Invite Friends button even whe
     assert.equal(hiShareRes.language, "hi");
     assert.equal(referralMsgs[1].language, "hi");
 });
+
+test("processChatMitraWebhookEvent handles English and Hindi New Year Offer multi-step flow (Confirm Trial -> New Year Offer -> Proceed)", async () => {
+    const sentOfferMsgs = [];
+    const sentPricingMsgs = [];
+    const acceptedMsgs = [];
+
+    const state = {
+        user: {
+            id: "user-ny-1",
+            name: "Ram",
+            phoneNumber: "9876500001",
+            role: "USER",
+            referralCode: "ram-ny2027",
+            referralPoints: 0,
+        },
+        invite: {
+            id: "inv-ny-1",
+            userId: "user-ny-1",
+            phoneNumber: "9876500001",
+            templateName: "14_days_free_yoga_2027",
+            wamid: "wamid.ny.en.1",
+            trialStartDate: new Date("2027-01-04T01:00:00+05:30"),
+            status: "SENT",
+            subscriptionId: null,
+        },
+        createdSubs: [],
+    };
+
+    const mockDb = {
+        user: { findFirst: async () => state.user },
+        plan: { findFirst: async () => ({ id: "plan-trial", duration: 14 }) },
+        trialRestartInvite: {
+            findFirst: async () => state.invite,
+            update: async ({ data }) => {
+                state.invite = { ...state.invite, ...data };
+                return state.invite;
+            },
+        },
+        subscription: {
+            findFirst: async () => null,
+            create: async ({ data }) => {
+                const sub = { id: `sub-ny-${state.createdSubs.length + 1}`, ...data };
+                state.createdSubs.push(sub);
+                return sub;
+            },
+        },
+    };
+
+    // English Step 1: Confirm Trial
+    const confirmRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "919876500001",
+            context: { message_id: "wamid.ny.en.1" },
+            message: { button: { text: "Confirm Trial" } },
+        },
+        {
+            db: mockDb,
+            sendAcceptedFn: async (msg) => acceptedMsgs.push(msg),
+            baseUrl: "https://yogsaathi.com",
+        }
+    );
+    assert.equal(confirmRes.handled, true);
+    assert.equal(confirmRes.action, "AVAIL_TRIAL");
+    assert.equal(confirmRes.language, "en");
+    assert.equal(acceptedMsgs.length, 1);
+
+    // English Step 2: New Year Offer -> Message 2
+    const offerRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "919876500001",
+            message: {
+                interactive: {
+                    button_reply: { id: "NEW_YEAR_OFFER_2027", title: "New Year Offer" },
+                },
+            },
+        },
+        {
+            db: mockDb,
+            sendNewYearOfferFn: async (msg) => sentOfferMsgs.push(msg),
+            baseUrl: "https://yogsaathi.com",
+        }
+    );
+    assert.equal(offerRes.handled, true);
+    assert.equal(offerRes.action, "NEW_YEAR_OFFER");
+    assert.equal(offerRes.language, "en");
+    assert.equal(sentOfferMsgs[0].startDateDot, "04.01.2027");
+    assert.equal(sentOfferMsgs[0].trialEndDateDot, "17.01.2027");
+    assert.equal(sentOfferMsgs[0].plansUrl, "https://yogsaathi.com/price");
+
+    // English Step 3: Proceed -> Message 3
+    const proceedRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "919876500001",
+            message: {
+                interactive: {
+                    button_reply: { id: "NEW_YEAR_OFFER_PROCEED_2027", title: "Proceed" },
+                },
+            },
+        },
+        {
+            db: mockDb,
+            sendSpecialPricingFn: async (msg) => sentPricingMsgs.push(msg),
+            baseUrl: "https://yogsaathi.com",
+        }
+    );
+    assert.equal(proceedRes.handled, true);
+    assert.equal(proceedRes.action, "NEW_YEAR_OFFER_PROCEED");
+    assert.equal(proceedRes.language, "en");
+    assert.equal(sentPricingMsgs[0].subscribeUrl, "https://yogsaathi.com/price");
+
+    // Hindi Step 2: नववर्ष ऑफ़र -> Message 2 (hi)
+    const offerHiRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "919876500001",
+            message: {
+                interactive: {
+                    button_reply: { id: "NEW_YEAR_OFFER_2027_HI", title: "नववर्ष ऑफ़र" },
+                },
+            },
+        },
+        {
+            db: mockDb,
+            sendNewYearOfferFn: async (msg) => sentOfferMsgs.push(msg),
+            baseUrl: "https://yogsaathi.com",
+        }
+    );
+    assert.equal(offerHiRes.handled, true);
+    assert.equal(offerHiRes.action, "NEW_YEAR_OFFER");
+    assert.equal(offerHiRes.language, "hi");
+
+    // Hindi Step 3: जारी रखें -> Message 3 (hi)
+    const proceedHiRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "919876500001",
+            message: {
+                interactive: {
+                    button_reply: { id: "NEW_YEAR_OFFER_PROCEED_2027_HI", title: "जारी रखें" },
+                },
+            },
+        },
+        {
+            db: mockDb,
+            sendSpecialPricingFn: async (msg) => sentPricingMsgs.push(msg),
+            baseUrl: "https://yogsaathi.com",
+        }
+    );
+    assert.equal(proceedHiRes.handled, true);
+    assert.equal(proceedHiRes.action, "NEW_YEAR_OFFER_PROCEED");
+    assert.equal(proceedHiRes.language, "hi");
+
+    // Decline: Do Not Continue
+    state.invite.status = "SENT";
+    const declineRes = await processChatMitraWebhookEvent(
+        {
+            event: "message.received",
+            from: "919876500001",
+            message: { button: { text: "Do Not Continue" } },
+        },
+        { db: mockDb }
+    );
+    assert.equal(declineRes.handled, true);
+    assert.equal(declineRes.action, "DECLINE");
+});

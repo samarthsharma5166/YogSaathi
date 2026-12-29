@@ -3580,51 +3580,51 @@ export const sendTrial2027AcceptedMessage = async ({
         ? [
             `प्रिय ${name},`,
             ``,
-            `🙏 YogSaathi के 14 दिनों के निःशुल्क योग ट्रायल को चुनने के लिए धन्यवाद!`,
-            `✨ योग के साथ करें 2027 का स्वागत!`,
+            `🙏 *YogSaathi के 14 दिनों के निःशुल्क योग ट्रायल को चुनने के लिए धन्यवाद!*`,
+            `✨ योग के साथ करें *2027* का स्वागत!`,
             ``,
-            `📅 आपका निःशुल्क योग ${startDateLongHindi || startDateLong} से शुरू हो रहा है।`,
+            `📅 *आपका निःशुल्क योग ${startDateLongHindi || startDateLong} से शुरू हो रहा है।*`,
             ``,
-            `⏰ कक्षाओं का समय (IST)`,
+            `⏰ *कक्षाओं का समय (IST)*`,
             `🌅 सुबह: 5:00 / 6:00 / 7:00 / 8:30 बजे`,
             `🌆 शाम: 5:30 / 6:30 / 7:30 बजे`,
             ``,
-            `🔗 आपकी निःशुल्क योग कक्षा का लिंक:`,
+            `🔗 *आपकी निःशुल्क योग कक्षा का लिंक:*`,
             `${classJoinLink}`,
             ``,
-            `👉 दिनांक ${startDateDot} से निर्धारित समय पर ऊपर दिए गए लिंक पर क्लिक करके अपनी सुविधानुसार किसी भी समय की कक्षा में शामिल हों।`,
+            `👉 दिनांक *${startDateDot}* से निर्धारित समय पर ऊपर दिए गए लिंक पर क्लिक करके अपनी सुविधानुसार किसी भी समय की कक्षा में शामिल हों।`,
             ``,
-            `👨‍👩‍👧‍👦 अपने मित्रों और रिश्तेदारों को भी निःशुल्क योग से जुड़ने के लिए नीचे दिए गए बटन पर क्लिक करें।`,
+            `🎁 नववर्ष ऑफ़र देखने के लिए कृपया नीचे दिए गए बटन पर क्लिक करें।`,
             ``,
             `सादर,`,
-            `टीम योगसाथी`,
+            `*टीम योगसाथी*`,
         ].join("\n")
         : [
             `Dear ${name},`,
             ``,
-            `🙏 Thank you for choosing YogSaathi's 14 Days FREE Yoga Trial!`,
-            `✨ WELCOME 2027 WITH YOGA!`,
+            `🙏 *Thank you for choosing YogSaathi's 14 Days FREE Yoga Trial!*`,
+            `✨ WELCOME *2027* WITH YOGA!`,
             ``,
-            `📅 Your Yoga starts on ${startDateLong}.`,
+            `📅 *Your Yoga starts on ${startDateLong}.*`,
             ``,
-            `⏰ Class Schedule (IST)`,
+            `⏰ *Class Schedule (IST)*`,
             `🌅 Morning: 5:00 AM / 6:00 AM / 7:00 AM / 8:30 AM`,
             `🌆 Evening: 5:30 PM / 6:30 PM / 7:30 PM`,
             ``,
-            `🔗 Your FREE Yoga Class Link:`,
+            `🔗 *Your FREE Yoga Class Link:*`,
             `${classJoinLink}`,
             ``,
-            `👉 Join class (any time slot) by clicking the above link at the scheduled time, starting ${startDateDot}.`,
+            `👉 Join class (any time slot) by clicking the above link at the scheduled time, starting *${startDateDot}*.`,
             ``,
-            `👨‍👩‍👧‍👦 Invite your friends and relatives to join Free Yoga - Click the button below.`,
+            `🎁 To see the offer for New Year, please click the button below:`,
             ``,
             `Warm Regards,`,
-            `Team YogSaathi`,
+            `*Team YogSaathi*`,
         ].join("\n");
 
-    const buttonId = isHindi ? "INVITE_FRIENDS_RELATIVES_2027_HI" : "INVITE_FRIENDS_RELATIVES_2027";
+    const buttonId = isHindi ? "NEW_YEAR_OFFER_2027_HI" : "NEW_YEAR_OFFER_2027";
     // Meta enforces a strict 20-char limit on raw interactive quick-reply button titles
-    const buttonTitle = isHindi ? "आमंत्रित करें" : "Invite Friends";
+    const buttonTitle = isHindi ? "नववर्ष ऑफ़र" : "New Year Offer";
 
     try {
         return await sendChatMitraInteractiveButton(
@@ -3638,6 +3638,179 @@ export const sendTrial2027AcceptedMessage = async ({
     } catch (interactiveErr) {
         console.warn("[ChatMitra] Interactive image+button failed, falling back to text:", interactiveErr?.response?.data || interactiveErr.message);
         return sendChatMitraRawText(number, name, bodyText);
+    }
+};
+
+const DEFAULT_TRIAL_2027_OFFER_IMAGE =
+    "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-29%20at%2012.23.53_1798532309273.jpeg";
+const DEFAULT_TRIAL_2027_PRICING_IMAGE =
+    "https://cdn.chatmitra.com/images/WhatsApp%20Image%202026-12-29%20at%2020.54.07_1798559536983.jpeg";
+
+/**
+ * Message 2: Sent after user clicks "New Year Offer" / "नववर्ष ऑफ़र" (English or Hindi).
+ * Confirms the 14-day trial + introduces the New Year Special offer with a Proceed button.
+ */
+export const sendTrial2027NewYearOfferMessage = async ({
+    number,
+    name,
+    startDateDot = "04.01.2027",
+    trialEndDateDot = "17.01.2027",
+    plansUrl = "https://yogsaathi.com/price",
+    language = "en",
+    coverImageUrl,
+}) => {
+    const isHindi = language === "hi";
+    const resolvedCover = coverImageUrl || (
+        isHindi
+            ? process.env.CHATMITRA_TRIAL_2027_OFFER_IMAGE_HI?.trim()
+            : process.env.CHATMITRA_TRIAL_2027_OFFER_IMAGE?.trim()
+    ) || DEFAULT_TRIAL_2027_OFFER_IMAGE;
+
+    const bodyText = isHindi
+        ? [
+            `🎉 *बधाई हो! आपका 14 दिन का निःशुल्क योग ट्रायल कन्फ़र्म हो गया है!*`,
+            ``,
+            `📅 *शुरू होने की तारीख:* ${startDateDot}`,
+            `💪 नियमित रूप से क्लास में शामिल हों और पूरे 14 दिनों का लाभ उठाएँ!`,
+            ``,
+            `🎊 *न्यू ईयर स्पेशल ऑफ़र*`,
+            `💰 सब्सक्रिप्शन प्लान पर कैश डिस्काउंट`,
+            `🧘‍♀️ *मुफ़्त योगा मैट*`,
+            `⏳ ऑफ़र *${startDateDot}* तक मान्य`,
+            ``,
+            `✅ *अभी सब्सक्राइब करें, बाद में शुरू करें!*`,
+            `*${trialEndDateDot}* के बाद की कोई भी तारीख चुनें, ताकि आपका पेड प्लान फ्री ट्रायल खत्म होने के बाद ही शुरू हो।`,
+            ``,
+            `🌐 प्लान देखें: ${plansUrl}`,
+            `💬 कोई सवाल हो? बस यहीं रिप्लाई करें।`,
+            ``,
+            `*टीम योगसाथी* 🙏`,
+            `_हर आसन में आपके साथ_`,
+        ].join("\n")
+        : [
+            `🎉 *Congratulations! Your 14 Days FREE Yoga Trial is confirmed!*`,
+            ``,
+            `📅 *Starts:* ${startDateDot}`,
+            `💪 Attend regularly and make all 14 days count!`,
+            ``,
+            `🎊 *NEW YEAR SPECIAL*`,
+            `💰 Cash discounts on subscription plans`,
+            `🧘‍♀️ *FREE Yoga Mat*`,
+            `⏳ Offer valid till *${startDateDot}*`,
+            ``,
+            `✅ *Subscribe now, start later!*`,
+            `Choose any start date after *${trialEndDateDot}*, so your paid plan begins only after your free trial ends.`,
+            ``,
+            `🌐 See plans: ${plansUrl}`,
+            `💬 Questions? Just reply here.`,
+            ``,
+            `*Team YogSaathi* 🙏`,
+            `_Together in Every Asana_`,
+        ].join("\n");
+
+    const buttonId = isHindi ? "NEW_YEAR_OFFER_PROCEED_2027_HI" : "NEW_YEAR_OFFER_PROCEED_2027";
+    const buttonTitle = isHindi ? "जारी रखें" : "Proceed";
+
+    try {
+        return await sendChatMitraInteractiveButton(
+            number,
+            name,
+            bodyText,
+            buttonId,
+            buttonTitle,
+            resolvedCover
+        );
+    } catch (interactiveErr) {
+        console.warn("[ChatMitra] New Year Offer interactive button failed, falling back to text:", interactiveErr?.response?.data || interactiveErr.message);
+        return sendChatMitraRawText(number, name, bodyText);
+    }
+};
+
+/**
+ * Message 3: Sent after user clicks "Proceed" / "जारी रखें" (English or Hindi).
+ * Sends the exclusive New Year special pricing breakdown with WELCOME2027 promo code and Subscribe URL CTA.
+ */
+export const sendTrial2027SpecialPricingMessage = async ({
+    number,
+    name,
+    subscribeUrl = "https://yogsaathi.com/price",
+    language = "en",
+    coverImageUrl,
+}) => {
+    const isHindi = language === "hi";
+    const resolvedCover = coverImageUrl || (
+        isHindi
+            ? process.env.CHATMITRA_TRIAL_2027_PRICING_IMAGE_HI?.trim()
+            : process.env.CHATMITRA_TRIAL_2027_PRICING_IMAGE?.trim()
+    ) || DEFAULT_TRIAL_2027_PRICING_IMAGE;
+
+    const bodyText = isHindi
+        ? [
+            `🎉 *आपके लिए विशेष रियायती दरें*`,
+            ``,
+            `• *12 महीने:* ₹3,099 → *₹2,499* _(₹600 की बचत)_`,
+            `  ✨ _यानी केवल ₹6.85 प्रतिदिन!_`,
+            `• *6 महीने:* ₹2,499 → *₹1,999* _(₹500 की बचत)_`,
+            `• *3 महीने:* ₹1,399 → *₹1,099* _(₹300 की बचत)_`,
+            `• *1 महीना:* ₹499 → *₹399* _(₹100 की बचत)_`,
+            ``,
+            `🏷️ भुगतान करते समय प्रोमो कोड इस्तेमाल करें: *WELCOME2027*`,
+            `🎁 🧘‍♀️ *12 महीने के प्लान के साथ योगा मैट बिल्कुल मुफ़्त!*`,
+            ``,
+            `⏳ *ऑफ़र 4 जनवरी 2027 को रात 11:59 बजे तक मान्य है।*`,
+        ].join("\n")
+        : [
+            `🎉 *YOUR EXCLUSIVE SPECIAL PRICES*`,
+            ``,
+            `• *12 Months:* ₹3,099 → *₹2,499* _(Save ₹600)_`,
+            `  ✨ _Just ₹6.85 per day!_`,
+            `• *6 Months:* ₹2,499 → *₹1,999* _(Save ₹500)_`,
+            `• *3 Months:* ₹1,399 → *₹1,099* _(Save ₹300)_`,
+            `• *1 Month:* ₹499 → *₹399* _(Save ₹100)_`,
+            ``,
+            `🏷️ Use Promo Code: *WELCOME2027* at the time of payment.`,
+            `🎁 🧘‍♀️ *Get Yoga Mat Free with 12 Months Plan.*`,
+            ``,
+            `⏳ *OFFER VALID TILL 4th JANUARY 2027, 11:59 PM.*`,
+        ].join("\n");
+
+    const ctaPayload = {
+        type: "cta_url",
+        ...(resolvedCover
+            ? {
+                header: {
+                    type: "image",
+                    image: { link: resolvedCover }
+                }
+            }
+            : {}),
+        body: { text: bodyText },
+        action: {
+            name: "cta_url",
+            parameters: {
+                display_text: isHindi ? "सब्सक्राइब करें" : "Subscribe",
+                url: subscribeUrl
+            }
+        }
+    };
+
+    try {
+        return await postChatMitraMessage({
+            recipient_mobile_number: number,
+            messages: [
+                {
+                    kind: "raw",
+                    payload: {
+                        type: "interactive",
+                        interactive: ctaPayload
+                    }
+                }
+            ],
+            customer_name: name
+        });
+    } catch (ctaErr) {
+        console.warn("[ChatMitra] Special pricing CTA failed, falling back to text:", ctaErr?.response?.data || ctaErr.message);
+        return sendChatMitraRawText(number, name, `${bodyText}\n\n🔗 ${subscribeUrl}`);
     }
 };
 

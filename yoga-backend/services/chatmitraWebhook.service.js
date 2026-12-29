@@ -2,6 +2,8 @@ import crypto from "crypto";
 import { prisma } from "../db/db.js";
 import {
     sendTrial2027AcceptedMessage,
+    sendTrial2027NewYearOfferMessage,
+    sendTrial2027SpecialPricingMessage,
     sendTrial2027ReferralShareMessage,
     sendWeightLossDetailsMessage,
     sendWeightLossPricingMessage
@@ -202,7 +204,27 @@ export function classifyTrialWebhookAction({ replyId = "", buttonText = "", temp
     const labelNorm = buttonText.trim().toLowerCase();
     const tplNorm = templateName.trim().toLowerCase();
 
-    // 1. Invite Friends & Relatives (English + Hindi)
+    // 1. New Year Offer Flow (Message 2 & Message 3)
+    if (
+        idNorm === "new_year_offer_2027" ||
+        idNorm === "new_year_offer_2027_hi" ||
+        labelNorm.includes("new year offer") ||
+        labelNorm.includes("नववर्ष ऑफ़र") ||
+        labelNorm.includes("नववर्ष ऑफर")
+    ) {
+        return "NEW_YEAR_OFFER";
+    }
+
+    if (
+        idNorm === "new_year_offer_proceed_2027" ||
+        idNorm === "new_year_offer_proceed_2027_hi" ||
+        labelNorm === "proceed" ||
+        labelNorm.includes("जारी रखें")
+    ) {
+        return "NEW_YEAR_OFFER_PROCEED";
+    }
+
+    // 2. Invite Friends & Relatives (legacy backwards-compatibility, English + Hindi)
     if (
         idNorm === "invite_friends_relatives_2027" ||
         idNorm === "invite_friends_relatives_2027_hi" ||
@@ -213,12 +235,13 @@ export function classifyTrialWebhookAction({ replyId = "", buttonText = "", temp
         return "INVITE_RELATIVES";
     }
 
-    // 2. Accept / Confirm Trial (English + Hindi)
+    // 3. Accept / Confirm Trial (English + Hindi)
     if (
         idNorm === "restart_trial_yes" ||
         idNorm === "yes_avail_trial" ||
         idNorm.includes("14_days_free_yoga_2027_qr_0") ||
         idNorm.includes("14_days_free_yoga_2027_hindi_qr_0") ||
+        labelNorm.includes("confirm trial") ||
         labelNorm.includes("want to avail") ||
         labelNorm.includes("yes, i want to avail") ||
         labelNorm === "yes, interested" ||
@@ -228,11 +251,12 @@ export function classifyTrialWebhookAction({ replyId = "", buttonText = "", temp
         return "AVAIL_TRIAL";
     }
 
-    // 3. Decline (English + Hindi)
+    // 4. Decline (English + Hindi)
     if (
         idNorm === "restart_trial_no" ||
         idNorm.includes("14_days_free_yoga_2027_qr_1") ||
         idNorm.includes("14_days_free_yoga_2027_hindi_qr_1") ||
+        labelNorm.includes("do not continue") ||
         labelNorm.includes("not interested") ||
         labelNorm === "no, thanks" ||
         labelNorm.includes("जारी नहीं रखना चाहते")
@@ -333,12 +357,18 @@ function resolveReplyLanguage(invite, details) {
     if (
         tpl === "14_days_free_yoga_2027" ||
         tpl === "yoga_wt_loss_info" ||
+        id === "new_year_offer_2027" ||
+        id === "new_year_offer_proceed_2027" ||
         id === "invite_friends_relatives_2027" ||
         id === "weight_loss_view_price" ||
         id === "restart_trial_yes" ||
         id === "yes_avail_trial" ||
         id.startsWith("14_days_free_yoga_2027_qr_") ||
         [
+            "confirm trial",
+            "do not continue",
+            "new year offer",
+            "proceed",
             "invite friends",
             "invite friends & relatives",
             "want to avail",
@@ -363,6 +393,8 @@ export async function processChatMitraWebhookEvent(
     {
         db = prisma,
         sendAcceptedFn = sendTrial2027AcceptedMessage,
+        sendNewYearOfferFn = sendTrial2027NewYearOfferMessage,
+        sendSpecialPricingFn = sendTrial2027SpecialPricingMessage,
         sendReferralShareFn = sendTrial2027ReferralShareMessage,
         sendWeightLossDetailsFn = sendWeightLossDetailsMessage,
         sendWeightLossPricingFn = sendWeightLossPricingMessage,
@@ -455,7 +487,53 @@ export async function processChatMitraWebhookEvent(
     const language = resolveReplyLanguage(invite, details);
 
     // ------------------------------------------------------------------
-    // 1. User clicked "Invite Friends & Relatives"
+    // 1. User clicked "New Year Offer" / "नववर्ष ऑफ़र" -> Message 2
+    // ------------------------------------------------------------------
+    if (action === "NEW_YEAR_OFFER") {
+        const trialStart =
+            invite?.trialStartDate || new Date(`${DEFAULT_TRIAL_START_DATE}T01:00:00+05:30`);
+        const { startDate, expiresAt } = buildTrialWindowIST(trialStart, 14);
+        const { startDateDot } = formatTrialDatesIST(startDate);
+        const { startDateDot: trialEndDateDot } = formatTrialDatesIST(expiresAt);
+
+        await sendNewYearOfferFn({
+            number: user.phoneNumber,
+            name: user.name || "Yogi",
+            startDateDot,
+            trialEndDateDot,
+            plansUrl: `${normalizedBaseUrl}/price`,
+            language,
+        });
+
+        return {
+            handled: true,
+            action: "NEW_YEAR_OFFER",
+            language,
+            userId: user.id,
+        };
+    }
+
+    // ------------------------------------------------------------------
+    // 2. User clicked "Proceed" / "जारी रखें" -> Message 3 (Special Prices)
+    // ------------------------------------------------------------------
+    if (action === "NEW_YEAR_OFFER_PROCEED") {
+        await sendSpecialPricingFn({
+            number: user.phoneNumber,
+            name: user.name || "Yogi",
+            subscribeUrl: `${normalizedBaseUrl}/price`,
+            language,
+        });
+
+        return {
+            handled: true,
+            action: "NEW_YEAR_OFFER_PROCEED",
+            language,
+            userId: user.id,
+        };
+    }
+
+    // ------------------------------------------------------------------
+    // 3. User clicked "Invite Friends & Relatives" (legacy support)
     // ------------------------------------------------------------------
     if (action === "INVITE_RELATIVES") {
         const trialStart =
