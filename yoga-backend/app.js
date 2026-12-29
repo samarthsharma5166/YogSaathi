@@ -133,12 +133,12 @@ hourlyJob.start();
 // start this 
 trialExpiryNotificationJob.start();
 weeklyAttendanceJob.start();
-subscriptionInfoEnglishJob.start();
-subscriptionInfoHindiJob.start();
-freeTrialEndHindiJob.start();
-freeTrialEndEnglishJob.start();
-yogaEndInfoEnglishJob.start();
-yoga_end_template1_hindi_job.start();
+// subscriptionInfoEnglishJob.start();
+// subscriptionInfoHindiJob.start();
+// freeTrialEndHindiJob.start();
+// freeTrialEndEnglishJob.start();
+// yogaEndInfoEnglishJob.start();
+// yoga_end_template1_hindi_job.start();
 freeTrialAttendanceReminderEnglishJob.start();
 freeTrialAttendanceReminderHindiJob.start();
 // trialNonAttendanceOptionEnglishJob.start();
