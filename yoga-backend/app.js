@@ -141,8 +141,8 @@ yogaEndInfoEnglishJob.start();
 yoga_end_template1_hindi_job.start();
 freeTrialAttendanceReminderEnglishJob.start();
 freeTrialAttendanceReminderHindiJob.start();
-trialNonAttendanceOptionEnglishJob.start();
-trialNonAttendanceOptionHindiJob.start();
+// trialNonAttendanceOptionEnglishJob.start();
+// trialNonAttendanceOptionHindiJob.start();
 
 // ✅ Start server
 
