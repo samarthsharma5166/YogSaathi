@@ -170,6 +170,115 @@ test("queryAdminUsers supports server-side search, pagination, and CSV generatio
   const csv = buildAdminUsersCsv([exportRes.users[0]]);
   assert.ok(csv.startsWith("\uFEFF"));
   assert.ok(csv.includes("Subscription Start Date (IST)"));
+  assert.ok(csv.includes("Attended Days"));
+  assert.ok(csv.includes("WhatsApp Campaign Status"));
   assert.ok(csv.includes("14 Days Free Trial"));
   assert.ok(csv.includes("04 Jan 2027"));
+});
+
+test("queryAdminUsers supports expiryWindow, lifecycle, planFilter, attendanceRange, inviteStatus, referralFilter, excludeBlocked, and sortBy", async () => {
+  const now = new Date("2026-12-30T12:00:00+05:30");
+
+  const users = [
+    {
+      id: "u-expiring-soon",
+      name: "Meera",
+      email: "meera@example.com",
+      phoneNumber: "9811100010",
+      role: "USER",
+      messagesBlock: false,
+      referredById: "u-ref-1",
+      referredBy: { id: "u-ref-1", name: "Rohan" },
+      referralPoints: 0,
+      createdAt: new Date("2026-12-01T10:00:00+05:30"),
+      subscription: [
+        {
+          id: "sub-m1",
+          createdAt: new Date("2026-12-01T10:00:00+05:30"),
+          startDate: new Date("2026-12-01T01:00:00+05:30"),
+          expiresAt: new Date("2027-01-02T21:00:00+05:30"), // expiring in 3 days
+          baseDuration: 1,
+          status: "active",
+          plan: { id: "p-1m", name: "1 Month Plan", isFreeTrial: false, duration: 1 },
+        },
+      ],
+    },
+    {
+      id: "u-upcoming-blocked",
+      name: "Kiran",
+      email: "kiran@example.com",
+      phoneNumber: "9811100011",
+      role: "USER",
+      messagesBlock: true,
+      referredById: null,
+      referredBy: null,
+      referralPoints: 3,
+      createdAt: new Date("2026-12-10T10:00:00+05:30"),
+      subscription: [
+        {
+          id: "sub-t1",
+          createdAt: new Date("2026-12-30T09:00:00+05:30"),
+          startDate: new Date("2027-01-04T01:00:00+05:30"), // upcoming
+          expiresAt: new Date("2027-01-17T21:00:00+05:30"),
+          baseDuration: 14,
+          status: "active",
+          plan: { id: "p-trial", name: "14 Days Free Trial", isFreeTrial: true, duration: 14 },
+        },
+      ],
+    },
+  ];
+
+  const attendanceRows = [
+    { userId: "u-expiring-soon", attendedAt: new Date("2026-12-02T07:00:00+05:30"), yogaClass: { date: new Date("2026-12-02T07:00:00+05:30") } },
+    { userId: "u-expiring-soon", attendedAt: new Date("2026-12-03T07:00:00+05:30"), yogaClass: { date: new Date("2026-12-03T07:00:00+05:30") } },
+  ];
+
+  const inviteRows = [
+    {
+      userId: "u-upcoming-blocked",
+      templateName: "14_days_free_yoga_2027",
+      status: "ACCEPTED",
+      trialStartDate: new Date("2027-01-04T01:00:00+05:30"),
+      respondedAt: new Date("2026-12-30T09:00:00+05:30"),
+      createdAt: new Date("2026-12-30T08:00:00+05:30"),
+    },
+  ];
+
+  const db = {
+    user: { findMany: async () => users },
+    attendance: { findMany: async () => attendanceRows },
+    trialRestartInvite: { findMany: async () => inviteRows },
+    dieticianLead: { findMany: async () => [] },
+    dieticianSessionRegistration: { findMany: async () => [] },
+  };
+
+  // Expiring in next 3 days + Paid 1M + Referred + 1-3 classes + excludeBlocked
+  const expiringRes = await queryAdminUsers({
+    db,
+    expiryWindow: "expiring_3",
+    planFilter: "PAID_1M",
+    referralFilter: "REFERRED",
+    attendanceRange: "1_3",
+    excludeBlocked: true,
+    now,
+  });
+  assert.equal(expiringRes.users.length, 1);
+  assert.equal(expiringRes.users[0].id, "u-expiring-soon");
+  assert.equal(expiringRes.users[0].attendanceCount, 2);
+
+  // Upcoming + Accepted campaign + Top referrers
+  const upcomingRes = await queryAdminUsers({
+    db,
+    lifecycle: "UPCOMING",
+    inviteStatus: "ACCEPTED",
+    referralFilter: "TOP_REFERRERS",
+    now,
+  });
+  assert.equal(upcomingRes.users.length, 1);
+  assert.equal(upcomingRes.users[0].id, "u-upcoming-blocked");
+  assert.equal(upcomingRes.users[0].attendanceCount, 0);
+
+  // Sort by most attended puts Meera first
+  const sortedRes = await queryAdminUsers({ db, sortBy: "attendanceDesc", now });
+  assert.equal(sortedRes.users[0].id, "u-expiring-soon");
 });

@@ -3,7 +3,7 @@ import { subMonths, startOfMonth, endOfMonth } from 'date-fns';
 import { Parser } from 'json2csv';
 import { buildAdminUsersCsv, queryAdminUsers } from "../services/adminUsers.service.js";
 
-// ----------Get All Users (with subscription/date filters + pagination)----------
+// ----------Get All Users (with subscription/date filters + advanced filters + pagination)----------
 export const getAllUsersAdmin = async (req, res) => {
   try {
     const {
@@ -11,6 +11,14 @@ export const getAllUsersAdmin = async (req, res) => {
       dateField = "userCreatedAt",
       startDate = "",
       endDate = "",
+      expiryWindow = "ALL",
+      lifecycle = "ALL",
+      planFilter = "ALL",
+      attendanceRange = "ALL",
+      inviteStatus = "ALL",
+      referralFilter = "ALL",
+      excludeBlocked = "false",
+      sortBy = "default",
       search = "",
       page = "1",
       limit = "25",
@@ -23,6 +31,14 @@ export const getAllUsersAdmin = async (req, res) => {
       dateField,
       startDate,
       endDate,
+      expiryWindow,
+      lifecycle,
+      planFilter,
+      attendanceRange,
+      inviteStatus,
+      referralFilter,
+      excludeBlocked: String(excludeBlocked).toLowerCase() === "true",
+      sortBy,
       search,
       page,
       limit,
@@ -52,6 +68,14 @@ export const exportAllUsersAdmin = async (req, res) => {
       dateField = "userCreatedAt",
       startDate = "",
       endDate = "",
+      expiryWindow = "ALL",
+      lifecycle = "ALL",
+      planFilter = "ALL",
+      attendanceRange = "ALL",
+      inviteStatus = "ALL",
+      referralFilter = "ALL",
+      excludeBlocked = "false",
+      sortBy = "default",
       search = "",
     } = req.query;
 
@@ -61,6 +85,14 @@ export const exportAllUsersAdmin = async (req, res) => {
       dateField,
       startDate,
       endDate,
+      expiryWindow,
+      lifecycle,
+      planFilter,
+      attendanceRange,
+      inviteStatus,
+      referralFilter,
+      excludeBlocked: String(excludeBlocked).toLowerCase() === "true",
+      sortBy,
       search,
       paginate: false,
     });
@@ -198,11 +230,33 @@ export const getUserDetails = async (req, res) => {
       include: {
         referredBy: true,
         subscription: {
+          orderBy: { createdAt: "desc" },
           include: {
             plan: true,
           },
         },
         referrals: true,
+        attendance: {
+          where: { attended: true },
+          orderBy: [
+            { attendedAt: "desc" },
+            { createdAt: "desc" },
+          ],
+          include: {
+            yogaClass: {
+              select: {
+                id: true,
+                title: true,
+                focusArea: true,
+                date: true,
+              },
+            },
+          },
+        },
+        trialRestartInvites: {
+          orderBy: { createdAt: "desc" },
+          take: 10,
+        },
       }
       
     })

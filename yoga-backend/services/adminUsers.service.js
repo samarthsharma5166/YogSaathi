@@ -7,6 +7,18 @@ export const VALID_DATE_FIELDS = new Set([
   "subscriptionConfirmedAt",
 ]);
 
+function getISTDateString(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
 /**
  * Parses YYYY-MM-DD strings into full-day IST (+05:30) UTC Date bounds.
  * Supports single-sided filtering (startDate only or endDate only) as well as ranges.
@@ -71,9 +83,128 @@ export function formatISTDate(value, withTime = false) {
   }).format(d);
 }
 
+function matchesPlanFilter(sub, planFilter) {
+  if (!sub) return false;
+  if (!planFilter || planFilter === "ALL") return true;
+  const isTrial = Boolean(sub.plan?.isFreeTrial);
+  const duration = Number(sub.plan?.duration ?? sub.baseDuration ?? 0);
+
+  switch (planFilter) {
+    case "FREE_TRIAL":
+      return isTrial;
+    case "PAID_ANY":
+      return !isTrial;
+    case "PAID_1M":
+      return !isTrial && duration === 1;
+    case "PAID_3M":
+      return !isTrial && duration === 3;
+    case "PAID_6M":
+      return !isTrial && duration === 6;
+    case "PAID_12M":
+      return !isTrial && duration === 12;
+    default:
+      return sub.planId === planFilter || sub.plan?.id === planFilter;
+  }
+}
+
+function matchesExpiryWindow(subs, expiryWindow, now) {
+  if (!expiryWindow || expiryWindow === "ALL") return true;
+  const match = String(expiryWindow).match(/^(expiring|expired)_(\d+)$/);
+  if (!match) return true;
+
+  const mode = match[1];
+  const days = Number(match[2]);
+  const todayIST = getISTDateString(now);
+
+  if (mode === "expiring") {
+    const endDate = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+    const endIST = getISTDateString(endDate);
+    const winStart = now.getTime();
+    const winEnd = new Date(`${endIST}T23:59:59.999+05:30`).getTime();
+    return subs.some((s) => {
+      const exp = new Date(s.expiresAt).getTime();
+      return (s.status === "active" || !s.status) && exp >= winStart && exp <= winEnd;
+    });
+  }
+
+  // expired_N: latest expiration was within the last N days and user currently has no active sub >= now
+  const startDate = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  const startIST = getISTDateString(startDate);
+  const winStart = new Date(`${startIST}T00:00:00+05:30`).getTime();
+  const winEnd = now.getTime();
+  const hasCurrentActive = subs.some(
+    (s) => (s.status === "active" || !s.status) && new Date(s.expiresAt).getTime() >= winEnd
+  );
+  if (hasCurrentActive) return false;
+  return subs.some((s) => {
+    const exp = new Date(s.expiresAt).getTime();
+    return exp >= winStart && exp <= winEnd;
+  });
+}
+
+function matchesLifecycle(subs, lifecycle, now) {
+  if (!lifecycle || lifecycle === "ALL") return true;
+  const nowMs = now.getTime();
+  if (lifecycle === "NONE") return subs.length === 0;
+  if (lifecycle === "UPCOMING") {
+    return subs.some(
+      (s) =>
+        (s.status === "active" || !s.status) &&
+        new Date(s.startDate).getTime() > nowMs &&
+        new Date(s.expiresAt).getTime() >= nowMs
+    );
+  }
+  if (lifecycle === "RUNNING") {
+    return subs.some(
+      (s) =>
+        (s.status === "active" || !s.status) &&
+        new Date(s.startDate).getTime() <= nowMs &&
+        new Date(s.expiresAt).getTime() >= nowMs
+    );
+  }
+  if (lifecycle === "EXPIRED") {
+    return (
+      subs.length > 0 &&
+      subs.every((s) => new Date(s.expiresAt).getTime() < nowMs)
+    );
+  }
+  return true;
+}
+
+function matchesAttendanceRange(attendanceCount, attendanceRange) {
+  if (!attendanceRange || attendanceRange === "ALL") return true;
+  switch (attendanceRange) {
+    case "0":
+      return attendanceCount === 0;
+    case "1_3":
+      return attendanceCount >= 1 && attendanceCount <= 3;
+    case "4_9":
+      return attendanceCount >= 4 && attendanceCount <= 9;
+    case "10_PLUS":
+      return attendanceCount >= 10;
+    default:
+      return true;
+  }
+}
+
+function matchesInviteStatus(latestInvite, inviteStatus) {
+  if (!inviteStatus || inviteStatus === "ALL") return true;
+  if (inviteStatus === "NO_INVITE") return !latestInvite;
+  if (inviteStatus === "ANY_INVITE") return Boolean(latestInvite);
+  return latestInvite?.status === inviteStatus;
+}
+
+function matchesReferralFilter(user, referralFilter) {
+  if (!referralFilter || referralFilter === "ALL") return true;
+  if (referralFilter === "REFERRED") return Boolean(user.referredById);
+  if (referralFilter === "DIRECT") return !user.referredById;
+  if (referralFilter === "TOP_REFERRERS") return (user.referralPoints || 0) >= 1;
+  return true;
+}
+
 /**
- * Fetches, filters (by category, subscription/user date bounds, and search),
- * and paginates admin users along with accurate category counts.
+ * Fetches, filters (by category, subscription/user date bounds, advanced filters, and search),
+ * sorts, and paginates admin users along with accurate category counts.
  */
 export async function queryAdminUsers({
   db = prisma,
@@ -81,6 +212,14 @@ export async function queryAdminUsers({
   dateField = "userCreatedAt",
   startDate = "",
   endDate = "",
+  expiryWindow = "ALL",
+  lifecycle = "ALL",
+  planFilter = "ALL",
+  attendanceRange = "ALL",
+  inviteStatus = "ALL",
+  referralFilter = "ALL",
+  excludeBlocked = false,
+  sortBy = "newest",
   search = "",
   page = 1,
   limit = 25,
@@ -125,26 +264,81 @@ export async function queryAdminUsers({
     orderBy: { createdAt: "desc" },
   });
 
-  // 2. Fetch Dietician Leads (only relevant when not filtering strictly by subscription dates)
-  const dieticianLeads =
-    subDateKey && hasDateFilter
-      ? []
-      : await db.dieticianLead.findMany({
-          where: hasDateFilter
-            ? {
-                createdAt: {
-                  ...(rangeStart ? { gte: rangeStart } : {}),
-                  ...(rangeEnd ? { lte: rangeEnd } : {}),
-                },
-              }
-            : {},
-        });
+  const scopedUserIds = allUsers.map((u) => u.id).filter(Boolean);
 
-  // 3. Fetch Paid Dietician Registrations
-  const paidDieticianRegistrations = await db.dieticianSessionRegistration.findMany({
-    where: { status: "PAID" },
-    select: { phone: true, email: true },
-  });
+  // 2. Batch fetch unique attendance days + latest TrialRestartInvite for scoped users (zero N+1)
+  const [attendanceRows, inviteRows, dieticianLeads, paidDieticianRegistrations] =
+    await Promise.all([
+      scopedUserIds.length > 0 && db.attendance?.findMany
+        ? db.attendance.findMany({
+            where: { userId: { in: scopedUserIds }, attended: true },
+            select: {
+              userId: true,
+              attendedAt: true,
+              createdAt: true,
+              yogaClass: { select: { date: true } },
+            },
+          })
+        : Promise.resolve([]),
+      scopedUserIds.length > 0 && db.trialRestartInvite?.findMany
+        ? db.trialRestartInvite.findMany({
+            where: { userId: { in: scopedUserIds } },
+            orderBy: { createdAt: "desc" },
+            select: {
+              userId: true,
+              templateName: true,
+              status: true,
+              trialStartDate: true,
+              respondedAt: true,
+              createdAt: true,
+            },
+          })
+        : Promise.resolve([]),
+      subDateKey && hasDateFilter
+        ? Promise.resolve([])
+        : db.dieticianLead.findMany({
+            where: hasDateFilter
+              ? {
+                  createdAt: {
+                    ...(rangeStart ? { gte: rangeStart } : {}),
+                    ...(rangeEnd ? { lte: rangeEnd } : {}),
+                  },
+                }
+              : {},
+          }),
+      db.dieticianSessionRegistration.findMany({
+        where: { status: "PAID" },
+        select: { phone: true, email: true },
+      }),
+    ]);
+
+  // Build per-user unique IST attendance day sets + last attended timestamp
+  const attendanceMap = new Map();
+  for (const rec of attendanceRows || []) {
+    const dateVal = rec.yogaClass?.date || rec.attendedAt || rec.createdAt;
+    if (!dateVal) continue;
+    const istDay = getISTDateString(dateVal);
+    if (!istDay) continue;
+    let entry = attendanceMap.get(rec.userId);
+    if (!entry) {
+      entry = { days: new Set(), lastAttendedAt: null };
+      attendanceMap.set(rec.userId, entry);
+    }
+    entry.days.add(istDay);
+    const ts = new Date(rec.attendedAt || dateVal);
+    if (!entry.lastAttendedAt || ts > entry.lastAttendedAt) {
+      entry.lastAttendedAt = ts;
+    }
+  }
+
+  // Build per-user latest TrialRestartInvite map
+  const latestInviteMap = new Map();
+  for (const inv of inviteRows || []) {
+    if (!latestInviteMap.has(inv.userId)) {
+      latestInviteMap.set(inv.userId, inv);
+    }
+  }
+
   const dieticianPhones = new Set(paidDieticianRegistrations.map((r) => r.phone).filter(Boolean));
   const cleanDieticianPhones = new Set(
     paidDieticianRegistrations.map((r) => r.phone?.replace(/^\+91/, "")).filter(Boolean)
@@ -165,31 +359,65 @@ export async function queryAdminUsers({
     );
   };
 
-  // Annotate each user with the subscription matching the active date filter (or latest subscription)
+  // Annotate each user with matchedSubscription, attendance stats, and latest campaign invite
   const enrichedUsers = allUsers.map((user) => {
     const subs = user.subscription || [];
     const matchedSubscription =
       subDateKey && hasDateFilter
-        ? subs.find((s) => isWithinDateBounds(s[subDateKey], rangeStart, rangeEnd)) || subs[0] || null
-        : subs[0] || null;
+        ? subs.find(
+            (s) =>
+              isWithinDateBounds(s[subDateKey], rangeStart, rangeEnd) &&
+              matchesPlanFilter(s, planFilter)
+          ) || subs.find((s) => isWithinDateBounds(s[subDateKey], rangeStart, rangeEnd)) || subs[0] || null
+        : (planFilter !== "ALL" ? subs.find((s) => matchesPlanFilter(s, planFilter)) : null) ||
+          subs[0] ||
+          null;
+
+    const attEntry = attendanceMap.get(user.id);
+    const latestInvite = latestInviteMap.get(user.id) || null;
 
     return {
       ...user,
       matchedSubscription,
+      attendanceCount: attEntry ? attEntry.days.size : 0,
+      lastAttendedAt: attEntry?.lastAttendedAt || null,
+      latestInvite,
     };
   });
 
-  // When filtering by subscription dates, double-check in-memory in case mock DBs didn't apply nested `some`
-  const dateScopedUsers =
-    subDateKey && hasDateFilter
-      ? enrichedUsers.filter((u) =>
-          (u.subscription || []).some((s) => isWithinDateBounds(s[subDateKey], rangeStart, rangeEnd))
-        )
-      : enrichedUsers;
+  // Apply date-window double-check + advanced attribute filters
+  const hasAdvancedSubFilter =
+    (expiryWindow && expiryWindow !== "ALL") ||
+    (lifecycle && lifecycle !== "ALL") ||
+    (planFilter && planFilter !== "ALL") ||
+    (attendanceRange && attendanceRange !== "ALL") ||
+    (inviteStatus && inviteStatus !== "ALL") ||
+    (referralFilter && referralFilter !== "ALL") ||
+    Boolean(excludeBlocked);
+
+  const scopedUsers = enrichedUsers.filter((u) => {
+    const subs = u.subscription || [];
+    if (subDateKey && hasDateFilter) {
+      const hasSubInDateWindow = subs.some((s) =>
+        isWithinDateBounds(s[subDateKey], rangeStart, rangeEnd)
+      );
+      if (!hasSubInDateWindow) return false;
+    }
+    if (excludeBlocked && u.messagesBlock) return false;
+    if (planFilter && planFilter !== "ALL" && !subs.some((s) => matchesPlanFilter(s, planFilter))) {
+      return false;
+    }
+    if (!matchesExpiryWindow(subs, expiryWindow, now)) return false;
+    if (!matchesLifecycle(subs, lifecycle, now)) return false;
+    if (!matchesAttendanceRange(u.attendanceCount, attendanceRange)) return false;
+    if (!matchesInviteStatus(u.latestInvite, inviteStatus)) return false;
+    if (!matchesReferralFilter(u, referralFilter)) return false;
+    return true;
+  });
 
   // 4. Categorize users and build counts
   const categorized = {
-    ALL: dateScopedUsers,
+    ALL: scopedUsers,
     ADMIN: [],
     "Active-Free-Trial": [],
     "Inactive-Free-Trial": [],
@@ -199,19 +427,24 @@ export async function queryAdminUsers({
     "Blocked-Users": [],
     "Dietician-Registrants": [],
     "Free-Trial-And-Dietician-Registrants": [],
-    "Dietician-Leads": dieticianLeads.map((lead) => ({
-      id: lead.id,
-      name: lead.name,
-      phoneNumber: lead.mobile,
-      email: null,
-      role: "USER",
-      subscription: [],
-      matchedSubscription: null,
-      createdAt: lead.createdAt || null,
-    })),
+    "Dietician-Leads": hasAdvancedSubFilter
+      ? []
+      : dieticianLeads.map((lead) => ({
+          id: lead.id,
+          name: lead.name,
+          phoneNumber: lead.mobile,
+          email: null,
+          role: "USER",
+          subscription: [],
+          matchedSubscription: null,
+          attendanceCount: 0,
+          lastAttendedAt: null,
+          latestInvite: null,
+          createdAt: lead.createdAt || null,
+        })),
   };
 
-  for (const user of dateScopedUsers) {
+  for (const user of scopedUsers) {
     if (user.role === "ADMIN") {
       categorized["ADMIN"].push(user);
     }
@@ -286,15 +519,46 @@ export async function queryAdminUsers({
       )
     : bucketUsers;
 
-  // Sort by the active subscription date when filtering by subscription dates
-  const sortedUsers =
-    subDateKey && hasDateFilter
-      ? [...searchedUsers].sort((a, b) => {
-          const aTime = new Date(a.matchedSubscription?.[subDateKey] || a.createdAt || 0).getTime();
-          const bTime = new Date(b.matchedSubscription?.[subDateKey] || b.createdAt || 0).getTime();
-          return bTime - aTime;
-        })
-      : searchedUsers;
+  // 6. Sorting
+  const effectiveSort =
+    sortBy && sortBy !== "default"
+      ? sortBy
+      : subDateKey && hasDateFilter
+      ? "matchedSubDateDesc"
+      : "newest";
+
+  const sortedUsers = [...searchedUsers].sort((a, b) => {
+    const aSub = a.matchedSubscription || a.subscription?.[0] || null;
+    const bSub = b.matchedSubscription || b.subscription?.[0] || null;
+    switch (effectiveSort) {
+      case "matchedSubDateDesc": {
+        const aTime = new Date(aSub?.[subDateKey] || a.createdAt || 0).getTime();
+        const bTime = new Date(bSub?.[subDateKey] || b.createdAt || 0).getTime();
+        return bTime - aTime;
+      }
+      case "startDateAsc":
+        return (
+          new Date(aSub?.startDate || Number.MAX_SAFE_INTEGER).getTime() -
+          new Date(bSub?.startDate || Number.MAX_SAFE_INTEGER).getTime()
+        );
+      case "startDateDesc":
+        return (
+          new Date(bSub?.startDate || 0).getTime() - new Date(aSub?.startDate || 0).getTime()
+        );
+      case "expiresAtAsc":
+        return (
+          new Date(aSub?.expiresAt || Number.MAX_SAFE_INTEGER).getTime() -
+          new Date(bSub?.expiresAt || Number.MAX_SAFE_INTEGER).getTime()
+        );
+      case "attendanceDesc":
+        return (b.attendanceCount || 0) - (a.attendanceCount || 0);
+      case "referralsDesc":
+        return (b.referralPoints || 0) - (a.referralPoints || 0);
+      case "newest":
+      default:
+        return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    }
+  });
 
   const total = sortedUsers.length;
   if (!paginate) {
@@ -329,7 +593,7 @@ export async function queryAdminUsers({
 }
 
 /**
- * Serializes filtered admin users into UTF-8 BOM CSV with IST subscription dates.
+ * Serializes filtered admin users into UTF-8 BOM CSV with IST subscription, attendance, and campaign columns.
  */
 export function buildAdminUsersCsv(users = []) {
   const headers = [
@@ -343,8 +607,12 @@ export function buildAdminUsersCsv(users = []) {
     "Subscription Start Date (IST)",
     "Subscription End Date (IST)",
     "Subscription Confirmed / Created (IST)",
+    "Attended Days",
+    "Last Attended (IST)",
+    "WhatsApp Campaign Status",
     "Account Registered At (IST)",
     "Message Block",
+    "Referral Points",
     "Referred By",
   ];
 
@@ -364,8 +632,12 @@ export function buildAdminUsersCsv(users = []) {
       sub?.startDate ? formatISTDate(sub.startDate) : "",
       sub?.expiresAt ? formatISTDate(sub.expiresAt) : "",
       sub?.createdAt ? formatISTDate(sub.createdAt, true) : "",
+      u.attendanceCount ?? 0,
+      u.lastAttendedAt ? formatISTDate(u.lastAttendedAt, true) : "",
+      u.latestInvite ? `${u.latestInvite.status} (${u.latestInvite.templateName})` : "",
       u.createdAt ? formatISTDate(u.createdAt, true) : "",
       u.messagesBlock ? "Blocked" : "Active",
+      u.referralPoints ?? 0,
       u.referredBy?.name || "",
     ];
   });

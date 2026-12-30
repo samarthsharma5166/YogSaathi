@@ -4,6 +4,7 @@ import API, { getUserDetails, deleteUser, toggleUserMessageBlock } from '../serv
 import toast from 'react-hot-toast';
 import { ArrowBack } from '@mui/icons-material';
 import ConfirmationPopUp from './ConfirmationPopUp.jsx';
+import UserAttendanceCalendar from './UserAttendanceCalendar.jsx';
 
 const UserPage = () => {
   // Mock user data based on the provided structure
@@ -176,8 +177,8 @@ const UserPage = () => {
                     <h1 className="text-3xl font-bold text-white">{user.name}</h1>
                     <p className="text-blue-100">{user.email}</p>
                     <div className="flex items-center mt-2">
-                      <span className={`px-3 py-1 rounded-full text-sm font-medium border ${getStatusColor(user.subscription?.status)}`}>
-                        {user.subscription?.status?.toUpperCase() || 'NO SUBSCRIPTION'}
+                      <span className={`px-3 py-1 rounded-full text-sm font-medium border ${getStatusColor(user.subscription?.[0]?.status)}`}>
+                        {user.subscription?.[0]?.status?.toUpperCase() || 'NO SUBSCRIPTION'}
                       </span>
                     </div>
             
@@ -343,6 +344,15 @@ const UserPage = () => {
             </div>
           </div>
           
+          {/* Attendance Calendar */}
+          <div className="mt-6">
+            <UserAttendanceCalendar
+              attendance={user.attendance || []}
+              subscriptions={user.subscription || []}
+              userName={user.name}
+            />
+          </div>
+
           {/* Subscription Information */}
           {user.subscription &&
            user.subscription.map((subscription) => (

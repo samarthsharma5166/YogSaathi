@@ -3,12 +3,14 @@ import React, { useEffect, useState } from "react";
 import {
   getAllUsersFromDb,
   exportAdminUsersCsv,
+  getUserDetails,
   deleteUser,
   toggleUserMessageBlock,
 } from "../services/api.js";
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import ConfirmationPopUp from "../components/ConfirmationPopUp.jsx";
+import UserAttendanceCalendar from "../components/UserAttendanceCalendar.jsx";
 import {
   Search,
   Users,
@@ -27,6 +29,8 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 
 const DATE_FIELD_OPTIONS = [
@@ -34,6 +38,70 @@ const DATE_FIELD_OPTIONS = [
   { value: "subscriptionConfirmedAt", label: "Subscription Confirmed / Created On" },
   { value: "subscriptionStartDate", label: "Subscription Start Date" },
   { value: "subscriptionEndDate", label: "Subscription End / Expiry Date" },
+];
+
+const EXPIRY_WINDOW_OPTIONS = [
+  { value: "ALL", label: "Any Expiry Window" },
+  { value: "expiring_3", label: "Expiring in Next 3 Days" },
+  { value: "expiring_7", label: "Expiring in Next 7 Days" },
+  { value: "expiring_15", label: "Expiring in Next 15 Days" },
+  { value: "expiring_30", label: "Expiring in Next 30 Days" },
+  { value: "expired_7", label: "Expired in Last 7 Days" },
+  { value: "expired_14", label: "Expired in Last 14 Days" },
+  { value: "expired_30", label: "Expired in Last 30 Days" },
+];
+
+const LIFECYCLE_OPTIONS = [
+  { value: "ALL", label: "All Plan States" },
+  { value: "UPCOMING", label: "Upcoming / Scheduled" },
+  { value: "RUNNING", label: "Currently Running" },
+  { value: "EXPIRED", label: "Expired" },
+  { value: "NONE", label: "No Subscription" },
+];
+
+const PLAN_FILTER_OPTIONS = [
+  { value: "ALL", label: "All Plans" },
+  { value: "FREE_TRIAL", label: "14 Days Free Trial" },
+  { value: "PAID_ANY", label: "Any Paid Plan" },
+  { value: "PAID_1M", label: "Paid — 1 Month" },
+  { value: "PAID_3M", label: "Paid — 3 Months" },
+  { value: "PAID_6M", label: "Paid — 6 Months" },
+  { value: "PAID_12M", label: "Paid — 12 Months" },
+];
+
+const ATTENDANCE_RANGE_OPTIONS = [
+  { value: "ALL", label: "Any Attendance" },
+  { value: "0", label: "0 Classes Attended" },
+  { value: "1_3", label: "1–3 Classes Attended" },
+  { value: "4_9", label: "4–9 Classes Attended" },
+  { value: "10_PLUS", label: "10+ Classes Attended" },
+];
+
+const INVITE_STATUS_OPTIONS = [
+  { value: "ALL", label: "Any Campaign Status" },
+  { value: "SENT", label: "Invite Sent (Not Clicked)" },
+  { value: "ACCEPTED", label: "Confirmed Trial (Accepted)" },
+  { value: "SHARED", label: "Shared Referral" },
+  { value: "DECLINED", label: "Declined" },
+  { value: "ANY_INVITE", label: "Received Any Invite" },
+  { value: "NO_INVITE", label: "Never Invited" },
+];
+
+const REFERRAL_FILTER_OPTIONS = [
+  { value: "ALL", label: "All Signups" },
+  { value: "REFERRED", label: "Referred Users Only" },
+  { value: "DIRECT", label: "Direct Signups Only" },
+  { value: "TOP_REFERRERS", label: "Referrers (1+ Points)" },
+];
+
+const SORT_OPTIONS = [
+  { value: "default", label: "Smart Default" },
+  { value: "newest", label: "Newest Registered" },
+  { value: "startDateAsc", label: "Start Date (Soonest First)" },
+  { value: "startDateDesc", label: "Start Date (Latest First)" },
+  { value: "expiresAtAsc", label: "Expiring Soonest" },
+  { value: "attendanceDesc", label: "Most Classes Attended" },
+  { value: "referralsDesc", label: "Highest Referral Points" },
 ];
 
 const getTodayIST = () =>
@@ -91,6 +159,15 @@ const ManageUsers = () => {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filter, setFilter] = useState("ALL");
   const [dateField, setDateField] = useState("userCreatedAt");
+  const [expiryWindow, setExpiryWindow] = useState("ALL");
+  const [lifecycle, setLifecycle] = useState("ALL");
+  const [planFilter, setPlanFilter] = useState("ALL");
+  const [attendanceRange, setAttendanceRange] = useState("ALL");
+  const [inviteStatus, setInviteStatus] = useState("ALL");
+  const [referralFilter, setReferralFilter] = useState("ALL");
+  const [excludeBlocked, setExcludeBlocked] = useState(false);
+  const [sortBy, setSortBy] = useState("default");
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [deleteModal, setDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -103,6 +180,8 @@ const ManageUsers = () => {
 
   const [selectedUser, setSelectedUser] = useState(null);
   const [togglingBlockId, setTogglingBlockId] = useState(null);
+  const [calendarModalUser, setCalendarModalUser] = useState(null);
+  const [loadingCalendar, setLoadingCalendar] = useState(false);
   const navigate = useNavigate();
 
   // Debounce search query and reset to page 1 when search changes
@@ -116,20 +195,58 @@ const ManageUsers = () => {
 
   useEffect(() => {
     fetchUsers();
-  }, [filter, dateField, startDate, endDate, debouncedSearch, page, limit]);
+  }, [
+    filter,
+    dateField,
+    startDate,
+    endDate,
+    expiryWindow,
+    lifecycle,
+    planFilter,
+    attendanceRange,
+    inviteStatus,
+    referralFilter,
+    excludeBlocked,
+    sortBy,
+    debouncedSearch,
+    page,
+    limit,
+  ]);
+
+  const activeAdvancedCount = [
+    expiryWindow !== "ALL",
+    lifecycle !== "ALL",
+    planFilter !== "ALL",
+    attendanceRange !== "ALL",
+    inviteStatus !== "ALL",
+    referralFilter !== "ALL",
+    excludeBlocked,
+    sortBy !== "default",
+  ].filter(Boolean).length;
+
+  const buildFilterParams = (extra = {}) => ({
+    usertype: filter,
+    dateField,
+    startDate,
+    endDate,
+    expiryWindow,
+    lifecycle,
+    planFilter,
+    attendanceRange,
+    inviteStatus,
+    referralFilter,
+    excludeBlocked,
+    sortBy,
+    search: debouncedSearch,
+    ...extra,
+  });
 
   const fetchUsers = async () => {
     setIsLoading(true);
     try {
-      const res = await getAllUsersFromDb({
-        usertype: filter,
-        dateField,
-        startDate,
-        endDate,
-        search: debouncedSearch,
-        page,
-        limit,
-      });
+      const res = await getAllUsersFromDb(
+        buildFilterParams({ page, limit })
+      );
       setUsers(res.data.users || []);
       if (res.data.counts) {
         setCounts(res.data.counts);
@@ -149,13 +266,7 @@ const ManageUsers = () => {
     if (isExporting) return;
     setIsExporting(true);
     try {
-      const res = await exportAdminUsersCsv({
-        usertype: filter,
-        dateField,
-        startDate,
-        endDate,
-        search: debouncedSearch,
-      });
+      const res = await exportAdminUsersCsv(buildFilterParams());
       const blob = new Blob([res.data], { type: "text/csv;charset=utf-8;" });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -172,6 +283,22 @@ const ManageUsers = () => {
       toast.error(err.response?.data?.error || "Failed to export CSV.");
     } finally {
       setIsExporting(false);
+    }
+  };
+
+  const openAttendanceCalendar = async (user) => {
+    if (!user?.id || filter === "Dietician-Leads") return;
+    setCalendarModalUser({ ...user, attendance: [], subscription: user.subscription || [] });
+    setLoadingCalendar(true);
+    try {
+      const res = await getUserDetails(user.id);
+      if (res.data?.user) {
+        setCalendarModalUser(res.data.user);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to load user attendance calendar.");
+    } finally {
+      setLoadingCalendar(false);
     }
   };
 
@@ -192,6 +319,14 @@ const ManageUsers = () => {
     setStartDate("");
     setEndDate("");
     setDateField("userCreatedAt");
+    setExpiryWindow("ALL");
+    setLifecycle("ALL");
+    setPlanFilter("ALL");
+    setAttendanceRange("ALL");
+    setInviteStatus("ALL");
+    setReferralFilter("ALL");
+    setExcludeBlocked(false);
+    setSortBy("default");
     setFilter("ALL");
     setSearch("");
     setDebouncedSearch("");
@@ -448,7 +583,7 @@ const ManageUsers = () => {
               Apply
             </button>
 
-            {(startDate || endDate || dateField !== "userCreatedAt" || filter !== "ALL" || search) && (
+            {(startDate || endDate || dateField !== "userCreatedAt" || filter !== "ALL" || search || activeAdvancedCount > 0) && (
               <button
                 onClick={handleResetFilters}
                 className="px-3 py-1.5 bg-white border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-100 text-xs font-semibold transition-all cursor-pointer"
@@ -456,12 +591,162 @@ const ManageUsers = () => {
                 Reset All
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((prev) => !prev)}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                showAdvanced || activeAdvancedCount > 0
+                  ? "bg-emerald-50 text-emerald-900 border-emerald-400"
+                  : "bg-white text-gray-700 border-gray-300 hover:border-green-500"
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              Advanced Filters
+              {activeAdvancedCount > 0 && (
+                <span className="bg-[#27500A] text-white text-[10px] font-black px-1.5 py-0.2 rounded-full">
+                  {activeAdvancedCount}
+                </span>
+              )}
+            </button>
           </div>
 
           <div className="text-xs font-bold text-gray-500 bg-white px-3 py-1.5 rounded-lg border border-gray-200">
             Current Filter: <span className="text-green-700">{userType[filter] || filter}</span> ({totalCount} matched)
           </div>
         </div>
+
+        {/* Collapsible Advanced Data Filtering Panel */}
+        {showAdvanced && (
+          <div className="pt-3 border-t border-gray-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 mb-1">Renewal / Expiry Window</label>
+              <select
+                value={expiryWindow}
+                onChange={(e) => {
+                  setExpiryWindow(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {EXPIRY_WINDOW_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 mb-1">Subscription State</label>
+              <select
+                value={lifecycle}
+                onChange={(e) => {
+                  setLifecycle(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {LIFECYCLE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 mb-1">Plan Type / Duration</label>
+              <select
+                value={planFilter}
+                onChange={(e) => {
+                  setPlanFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {PLAN_FILTER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 mb-1">Attendance Level</label>
+              <select
+                value={attendanceRange}
+                onChange={(e) => {
+                  setAttendanceRange(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {ATTENDANCE_RANGE_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 mb-1">WhatsApp Invite Status</label>
+              <select
+                value={inviteStatus}
+                onChange={(e) => {
+                  setInviteStatus(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {INVITE_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 mb-1">Referral Source</label>
+              <select
+                value={referralFilter}
+                onChange={(e) => {
+                  setReferralFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {REFERRAL_FILTER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-gray-600 mb-1">Sort By</label>
+              <select
+                value={sortBy}
+                onChange={(e) => {
+                  setSortBy(e.target.value);
+                  setPage(1);
+                }}
+                className="w-full px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-semibold cursor-pointer"
+              >
+                {SORT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-end pb-1">
+              <label className="inline-flex items-center gap-2 px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-xs font-bold text-gray-700 cursor-pointer w-full">
+                <input
+                  type="checkbox"
+                  checked={excludeBlocked}
+                  onChange={(e) => {
+                    setExcludeBlocked(e.target.checked);
+                    setPage(1);
+                  }}
+                  className="rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-pointer"
+                />
+                <span>Exclude Blocked Users (Safe Export)</span>
+              </label>
+            </div>
+          </div>
+        )}
 
         {/* Instant 1-Click Presets */}
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-200/80">
@@ -581,6 +866,9 @@ const ManageUsers = () => {
                   Subscription Dates
                 </th>
                 <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Attendance &amp; Campaign
+                </th>
+                <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Message Block
                 </th>
                 <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -662,6 +950,41 @@ const ManageUsers = () => {
                       )}
                     </td>
 
+                    {/* Attendance & Campaign */}
+                    <td className="px-6 py-4 whitespace-nowrap text-xs">
+                      {filter === "Dietician-Leads" ? (
+                        <span className="text-xs text-gray-400 italic">—</span>
+                      ) : (
+                        <div className="space-y-1">
+                          <button
+                            type="button"
+                            onClick={() => openAttendanceCalendar(user)}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] cursor-pointer transition"
+                            title="View Attendance Calendar"
+                          >
+                            <Calendar className="w-3 h-3" />
+                            <span>{user.attendanceCount ?? 0} days</span>
+                          </button>
+                          {user.latestInvite && (
+                            <div className="text-[10px] font-semibold text-gray-500">
+                              Invite:{" "}
+                              <span
+                                className={
+                                  user.latestInvite.status === "ACCEPTED" || user.latestInvite.status === "SHARED"
+                                    ? "text-emerald-700 font-bold"
+                                    : user.latestInvite.status === "DECLINED"
+                                    ? "text-red-600 font-bold"
+                                    : "text-amber-700 font-bold"
+                                }
+                              >
+                                {user.latestInvite.status}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </td>
+
                     {/* Message Block Switch */}
                     <td className="px-6 py-4 whitespace-nowrap">
                       {filter === "Dietician-Leads" ? (
@@ -712,9 +1035,19 @@ const ManageUsers = () => {
                     {/* Actions */}
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div className="flex justify-center gap-2">
+                        {filter !== "Dietician-Leads" && (
+                          <button
+                            onClick={() => openAttendanceCalendar(user)}
+                            className="inline-flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors group cursor-pointer"
+                            title="Open Attendance Calendar"
+                          >
+                            <Calendar size={16} className="group-hover:scale-110 transition-transform" />
+                          </button>
+                        )}
+
                         <button
                           onClick = {()=>navigate("/admin/user/"+user.id)}
-                          className="inline-flex items-center justify-center h-8 w-8 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors group"
+                          className="inline-flex items-center justify-center h-8 w-8 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors group cursor-pointer"
                           title="View user details"
                         >
                           <Eye size={16} className="group-hover:scale-110 transition-transform" />
@@ -734,7 +1067,7 @@ const ManageUsers = () => {
                 })
               ) : (
                 <tr>
-                  <td colSpan="7" className="px-6 py-12 text-center">
+                  <td colSpan="8" className="px-6 py-12 text-center">
                     <div className="flex flex-col items-center">
                       <Users className="h-12 w-12 text-gray-300 mb-4" />
                       <h3 className="text-sm font-medium text-gray-900 mb-1">No users found</h3>
@@ -818,7 +1151,34 @@ const ManageUsers = () => {
       </div>
 
 
-      {/* --- View Modal --- */}
+      {/* Attendance Calendar Quick-View Modal */}
+      {calendarModalUser && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto relative p-4 sm:p-6">
+            <button
+              type="button"
+              onClick={() => setCalendarModalUser(null)}
+              className="absolute top-4 right-4 p-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 cursor-pointer"
+              title="Close calendar"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            {loadingCalendar ? (
+              <div className="py-16 text-center text-sm text-gray-500 flex flex-col items-center gap-3">
+                <RefreshCw className="w-6 h-6 animate-spin text-green-700" />
+                <span>Loading {calendarModalUser.name}'s attendance calendar...</span>
+              </div>
+            ) : (
+              <UserAttendanceCalendar
+                attendance={calendarModalUser.attendance || []}
+                subscriptions={calendarModalUser.subscription || []}
+                userName={calendarModalUser.name}
+              />
+            )}
+          </div>
+        </div>
+      )}
     
     </div>
   );
