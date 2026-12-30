@@ -71,6 +71,7 @@ export const hourlyJob = new CronJob('*/10 * * * *', async () => {
             })
         }
 
+        // comm
         if (message.templateName === "session_reminder__orientation_for_free_trial") {
             const users = await getUsers(message);
             const { date, time, sessionLink } = message.payload;
