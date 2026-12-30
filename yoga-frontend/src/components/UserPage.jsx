@@ -37,6 +37,7 @@ const UserPage = () => {
   const [savingEdit, setSavingEdit] = useState(false);
   const [assigningPlan, setAssigningPlan] = useState(false);
   const [extendingId, setExtendingId] = useState(null);
+  const [pendingExtend, setPendingExtend] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [togglingBlock, setTogglingBlock] = useState(false);
   const navigate = useNavigate();
@@ -128,19 +129,28 @@ const UserPage = () => {
     }
   };
 
-  const handleExtendDays = async (subscriptionId, days) => {
-    if (!subscriptionId || extendingId) return;
-    setExtendingId(subscriptionId);
+  const handleRequestExtendDays = (subscription, days) => {
+    if (!subscription?.id || extendingId) return;
+    const baseExpiry = new Date(subscription.expiresAt);
+    const nextExpiry = new Date(baseExpiry.getTime() + days * 24 * 60 * 60 * 1000);
+    setPendingExtend({ subscription, days, nextExpiry });
+  };
+
+  const handleConfirmExtendDays = async () => {
+    if (!pendingExtend?.subscription?.id || extendingId) return;
+    const { subscription, days } = pendingExtend;
+    setExtendingId(subscription.id);
     try {
-      const res = await extendUserSubscription(subscriptionId, { extraDays: days });
+      const res = await extendUserSubscription(subscription.id, { extraDays: days });
       const updated = res.data?.subscription;
       if (updated) {
         setUser((prev) => ({
           ...prev,
-          subscription: (prev.subscription || []).map((s) => (s.id === subscriptionId ? updated : s)),
+          subscription: (prev.subscription || []).map((s) => (s.id === subscription.id ? updated : s)),
         }));
       }
       toast.success(res.data?.message || `Extended by ${days} days.`);
+      setPendingExtend(null);
     } catch (err) {
       toast.error(err?.response?.data?.error || 'Failed to extend subscription.');
     } finally {
@@ -266,6 +276,21 @@ const UserPage = () => {
             confirmHandler={handleConfirmDelete}
             closeHandler={() => {
               if (!isDeleting) setDeleteModal(false);
+            }}
+          />
+        )}
+        {pendingExtend && (
+          <ConfirmationPopUp
+            title="Confirm Subscription Extension"
+            message={`Extend "${pendingExtend.subscription.plan?.name || 'Subscription'}" by +${pendingExtend.days} days for ${user.name}?`}
+            subMessage={`Current Expiry: ${formatDate(pendingExtend.subscription.expiresAt)} → New Expiry: ${formatDate(pendingExtend.nextExpiry)}`}
+            confirmText={`Extend +${pendingExtend.days} Days`}
+            cancelText="Cancel"
+            isLoading={Boolean(extendingId)}
+            isDanger={false}
+            confirmHandler={handleConfirmExtendDays}
+            closeHandler={() => {
+              if (!extendingId) setPendingExtend(null);
             }}
           />
         )}
@@ -486,8 +511,8 @@ const UserPage = () => {
                     <button
                       key={d}
                       type="button"
-                      disabled={extendingId === subscription.id}
-                      onClick={() => handleExtendDays(subscription.id, d)}
+                      disabled={Boolean(extendingId)}
+                      onClick={() => handleRequestExtendDays(subscription, d)}
                       className="px-2.5 py-1 rounded-md border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold cursor-pointer disabled:opacity-50"
                     >
                       +{d}d
