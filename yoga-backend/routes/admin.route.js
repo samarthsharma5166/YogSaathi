@@ -1,6 +1,6 @@
 // 📁 routes/admin.route.js
 import express from "express";
-import { downloadAttendance, getAllUsersAdmin, getAnalytics, getBlockedUsers, getPaidSubscribers, getUserDetails, removeUser, toggleUserMessageBlock, unblockUserMessages } from "../controllers/admin.controller.js";
+import { downloadAttendance, exportAllUsersAdmin, getAllUsersAdmin, getAnalytics, getBlockedUsers, getPaidSubscribers, getUserDetails, removeUser, toggleUserMessageBlock, unblockUserMessages } from "../controllers/admin.controller.js";
 import { isAuthenticated, isAdmin } from "../middleware/auth.js";
 import { createScheduledMessage, deletecheduledMessage, editScheduledMessage, getScheduledMessages } from "../controllers/schedulers.cotroller.js";
 
@@ -8,6 +8,7 @@ const router = express.Router();
 
 // router.get("/stats", getAdminStats);
 router.get("/users", isAuthenticated, isAdmin, getAllUsersAdmin);
+router.get("/users/export", isAuthenticated, isAdmin, exportAllUsersAdmin);
 router.get("/analytics", isAuthenticated, isAdmin, getAnalytics);
 router.get("/manageusers", isAuthenticated, isAdmin, getPaidSubscribers);
 router.get("/user/:userId", isAuthenticated, isAdmin, getUserDetails);

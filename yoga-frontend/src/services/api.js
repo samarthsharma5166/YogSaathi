@@ -73,13 +73,21 @@ export const getUserBookingHistory = (userId) =>
 export const getAdminStats = () => API.get("/admin/analytics");
 
 // ============= Get All Users =================
-export const getAllUsersFromDb = (usertype, startDate, endDate) => {
-  let url = `/admin/users/?usertype=${usertype}`;
-  if (startDate && endDate) {
-    url += `&startDate=${startDate}&endDate=${endDate}`;
+export const getAllUsersFromDb = (usertypeOrParams, startDate, endDate) => {
+  if (typeof usertypeOrParams === "object" && usertypeOrParams !== null) {
+    return API.get("/admin/users", { params: usertypeOrParams });
   }
-  return API.get(url);
-}
+  const params = { usertype: usertypeOrParams };
+  if (startDate) params.startDate = startDate;
+  if (endDate) params.endDate = endDate;
+  return API.get("/admin/users", { params });
+};
+
+export const exportAdminUsersCsv = (params = {}) =>
+  API.get("/admin/users/export", {
+    params,
+    responseType: "blob",
+  });
 export const downloadAttendance = (usertypeOrParams, startDate, endDate, attendanceEndDate, attendanceStartDate) => {
   let params = {};
   if (typeof usertypeOrParams === "object" && usertypeOrParams !== null) {

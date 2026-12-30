@@ -1,14 +1,12 @@
 // 📁 src/pages/Admin/ManageUsers.jsx
 import React, { useEffect, useState } from "react";
 import {
-  updateUserById,
   getAllUsersFromDb,
+  exportAdminUsersCsv,
   deleteUser,
   toggleUserMessageBlock,
 } from "../services/api.js";
 import toast from "react-hot-toast";
-import { CiEdit, CiTrash } from "react-icons/ci";
-import { AiOutlineEye } from "react-icons/ai";
 import { useNavigate } from "react-router-dom";
 import ConfirmationPopUp from "../components/ConfirmationPopUp.jsx";
 import {
@@ -17,17 +15,60 @@ import {
   Filter,
   Eye,
   Trash2,
-  UserPlus,
   Clock,
   CheckCircle2,
   AlertCircle,
   PhoneCall,
   Sparkles,
-  Shield,
   UserX,
   RefreshCw,
-  BellOff
+  BellOff,
+  Download,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
+
+const DATE_FIELD_OPTIONS = [
+  { value: "userCreatedAt", label: "Account Registered Date" },
+  { value: "subscriptionConfirmedAt", label: "Subscription Confirmed / Created On" },
+  { value: "subscriptionStartDate", label: "Subscription Start Date" },
+  { value: "subscriptionEndDate", label: "Subscription End / Expiry Date" },
+];
+
+const getTodayIST = () =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+
+const formatShortIST = (val) => {
+  if (!val) return "—";
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    year: "2-digit",
+  }).format(d);
+};
+
+const getPageNumbers = (current, totalPages) => {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(totalPages - 1, current + 1);
+  if (left > 2) pages.push("...");
+  for (let p = left; p <= right; p += 1) pages.push(p);
+  if (right < totalPages - 1) pages.push("...");
+  pages.push(totalPages);
+  return pages;
+};
 
 const userType = {
   "ALL": "ALL",
@@ -47,28 +88,54 @@ const ManageUsers = () => {
   const [users, setUsers] = useState([]);
   const [counts, setCounts] = useState({});
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [filter, setFilter] = useState("ALL");
+  const [dateField, setDateField] = useState("userCreatedAt");
   const [deleteModal, setDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
+  const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, totalPages: 1 });
 
   const [selectedUser, setSelectedUser] = useState(null);
   const [togglingBlockId, setTogglingBlockId] = useState(null);
   const navigate = useNavigate();
 
+  // Debounce search query and reset to page 1 when search changes
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   useEffect(() => {
     fetchUsers();
-  }, [filter, startDate, endDate]);
+  }, [filter, dateField, startDate, endDate, debouncedSearch, page, limit]);
 
   const fetchUsers = async () => {
     setIsLoading(true);
     try {
-      const res = await getAllUsersFromDb(filter, startDate, endDate);
+      const res = await getAllUsersFromDb({
+        usertype: filter,
+        dateField,
+        startDate,
+        endDate,
+        search: debouncedSearch,
+        page,
+        limit,
+      });
       setUsers(res.data.users || []);
       if (res.data.counts) {
         setCounts(res.data.counts);
+      }
+      if (res.data.pagination) {
+        setPagination(res.data.pagination);
       }
     } catch (err) {
       console.error(err);
@@ -78,11 +145,57 @@ const ManageUsers = () => {
     }
   };
 
+  const handleExportCSV = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const res = await exportAdminUsersCsv({
+        usertype: filter,
+        dateField,
+        startDate,
+        endDate,
+        search: debouncedSearch,
+      });
+      const blob = new Blob([res.data], { type: "text/csv;charset=utf-8;" });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const todayIST = getTodayIST();
+      link.href = url;
+      link.setAttribute("download", `users_${filter}_${dateField}_${todayIST}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success("User list exported to CSV!");
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.error || "Failed to export CSV.");
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const applyQuickPreset = (nextDateField) => {
+    const todayIST = getTodayIST();
+    setDateField(nextDateField);
+    setStartDate(todayIST);
+    setEndDate(todayIST);
+    setPage(1);
+  };
+
+  const handleFilterChange = (nextFilter) => {
+    setFilter(nextFilter);
+    setPage(1);
+  };
+
   const handleResetFilters = () => {
     setStartDate("");
     setEndDate("");
+    setDateField("userCreatedAt");
     setFilter("ALL");
     setSearch("");
+    setDebouncedSearch("");
+    setPage(1);
   };
 
   const handleDeletePopUp = (user) => {
@@ -145,12 +258,13 @@ const ManageUsers = () => {
     }
   };
 
-  const filteredUsers = users.filter(
-    (u) =>
-      u.name?.toLowerCase().includes(search.toLowerCase()) ||
-      u.email?.toLowerCase().includes(search.toLowerCase()) ||
-      u.phoneNumber?.includes(search)
-  );
+  // Server already returns the paginated, search-filtered users for the current page.
+  const displayedUsers = users;
+  const totalCount = pagination.total ?? displayedUsers.length;
+  const totalPages = pagination.totalPages || 1;
+  const currentPage = pagination.page || page;
+  const showingFrom = totalCount === 0 ? 0 : (currentPage - 1) * limit + 1;
+  const showingTo = Math.min(currentPage * limit, totalCount);
 
   const getStatusBadge = (role) => {
     const baseClasses = "px-3 py-1 rounded-full text-xs font-medium";
@@ -210,14 +324,14 @@ const ManageUsers = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <Filter className="h-4 w-4 text-gray-500 flex-shrink-0" />
           <select
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(e) => handleFilterChange(e.target.value)}
             value={filter}
-            className="w-full md:w-auto px-4 py-2.5 bg-white border border-gray-300 rounded-lg shadow-2xs focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none text-sm font-semibold cursor-pointer hover:border-green-400 transition-colors"
+            className="w-full sm:w-auto px-4 py-2.5 bg-white border border-gray-300 rounded-lg shadow-2xs focus:ring-2 focus:ring-green-500 focus:border-green-500 outline-none text-sm font-semibold cursor-pointer hover:border-green-400 transition-colors"
           >
-            <option value="ALL">All Users ({counts["ALL"] ?? users.length})</option>
+            <option value="ALL">All Users ({counts["ALL"] ?? totalCount})</option>
             <option value="Active-Free-Trial">Active Free Trial ({counts["Active-Free-Trial"] ?? 0})</option>
             <option value="Active-Subscribers">Active Subscribers ({counts["Active-Subscribers"] ?? 0})</option>
             <option value="Inactive-Free-Trial">Inactive Free Trial ({counts["Inactive-Free-Trial"] ?? 0})</option>
@@ -229,6 +343,16 @@ const ManageUsers = () => {
             <option value="Dietician-Leads">Dietician Leads ({counts["Dietician-Leads"] ?? 0})</option>
             <option value="ADMIN">Admin ({counts["ADMIN"] ?? 0})</option>
           </select>
+
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            disabled={isExporting || totalCount === 0}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#27500A] hover:bg-[#1e3e08] disabled:opacity-50 text-white rounded-lg shadow-2xs text-sm font-bold transition-colors cursor-pointer"
+          >
+            {isExporting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+            Export CSV ({totalCount})
+          </button>
         </div>
       </div>
 
@@ -237,12 +361,12 @@ const ManageUsers = () => {
         {statCards.map((item) => {
           const Icon = item.icon;
           const isSelected = filter === item.key;
-          const count = counts[item.key] ?? (item.key === "ALL" ? users.length : 0);
+          const count = counts[item.key] ?? (item.key === "ALL" ? totalCount : 0);
 
           return (
             <button
               key={item.key}
-              onClick={() => setFilter(item.key)}
+              onClick={() => handleFilterChange(item.key)}
               className={`p-3 rounded-xl border text-left transition-all duration-150 cursor-pointer flex flex-col justify-between ${
                 isSelected
                   ? "ring-2 ring-green-600 border-green-600 bg-green-50/80 shadow-xs scale-[1.02]"
@@ -266,50 +390,115 @@ const ManageUsers = () => {
         })}
       </div>
 
-      {/* Date Range & Actions Filter Bar */}
-      <div className="bg-gray-50/70 border border-gray-200 rounded-xl p-3.5 mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <label className="text-xs font-semibold text-gray-600">From:</label>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg shadow-2xs focus:ring-2 focus:ring-green-500 text-xs font-medium"
-            />
-          </div>
+      {/* Date Range, Subscription Date Mode & Quick Presets Bar */}
+      <div className="bg-gray-50/70 border border-gray-200 rounded-xl p-4 mb-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-green-700" />
+              <label className="text-xs font-bold text-gray-700">Date By:</label>
+              <select
+                value={dateField}
+                onChange={(e) => {
+                  setDateField(e.target.value);
+                  setPage(1);
+                }}
+                className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg shadow-2xs focus:ring-2 focus:ring-green-500 text-xs font-semibold cursor-pointer"
+              >
+                {DATE_FIELD_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div className="flex items-center gap-1.5">
-            <label className="text-xs font-semibold text-gray-600">To:</label>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg shadow-2xs focus:ring-2 focus:ring-green-500 text-xs font-medium"
-            />
-          </div>
+            <div className="flex items-center gap-1.5">
+              <label className="text-xs font-semibold text-gray-600">From:</label>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  setPage(1);
+                }}
+                className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg shadow-2xs focus:ring-2 focus:ring-green-500 text-xs font-medium"
+              />
+            </div>
 
-          <button
-            onClick={fetchUsers}
-            disabled={isLoading}
-            className="px-4 py-1.5 bg-green-600 text-white rounded-lg shadow-2xs hover:bg-green-700 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
-          >
-            {isLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : null}
-            Filter Dates
-          </button>
+            <div className="flex items-center gap-1.5">
+              <label className="text-xs font-semibold text-gray-600">To:</label>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => {
+                  setEndDate(e.target.value);
+                  setPage(1);
+                }}
+                className="px-3 py-1.5 bg-white border border-gray-300 rounded-lg shadow-2xs focus:ring-2 focus:ring-green-500 text-xs font-medium"
+              />
+            </div>
 
-          {(startDate || endDate || filter !== "ALL" || search) && (
             <button
-              onClick={handleResetFilters}
-              className="px-3 py-1.5 bg-white border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-100 text-xs font-semibold transition-all cursor-pointer"
+              onClick={fetchUsers}
+              disabled={isLoading}
+              className="px-4 py-1.5 bg-green-600 text-white rounded-lg shadow-2xs hover:bg-green-700 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
             >
-              Reset All
+              {isLoading ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : null}
+              Apply
             </button>
-          )}
+
+            {(startDate || endDate || dateField !== "userCreatedAt" || filter !== "ALL" || search) && (
+              <button
+                onClick={handleResetFilters}
+                className="px-3 py-1.5 bg-white border border-gray-300 text-gray-600 rounded-lg hover:bg-gray-100 text-xs font-semibold transition-all cursor-pointer"
+              >
+                Reset All
+              </button>
+            )}
+          </div>
+
+          <div className="text-xs font-bold text-gray-500 bg-white px-3 py-1.5 rounded-lg border border-gray-200">
+            Current Filter: <span className="text-green-700">{userType[filter] || filter}</span> ({totalCount} matched)
+          </div>
         </div>
 
-        <div className="text-xs font-bold text-gray-500 bg-white px-3 py-1.5 rounded-lg border border-gray-200">
-          Current Filter: <span className="text-green-700">{userType[filter] || filter}</span> ({filteredUsers.length} shown)
+        {/* Instant 1-Click Presets */}
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-gray-200/80">
+          <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Quick Extract:</span>
+          <button
+            type="button"
+            onClick={() => applyQuickPreset("subscriptionConfirmedAt")}
+            className={`px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${
+              dateField === "subscriptionConfirmedAt" && startDate === getTodayIST() && endDate === getTodayIST()
+                ? "bg-[#27500A] text-white border-[#27500A]"
+                : "bg-white text-gray-700 border-gray-300 hover:border-green-500 hover:text-green-800"
+            }`}
+          >
+            Confirmed / Subscribed Today
+          </button>
+          <button
+            type="button"
+            onClick={() => applyQuickPreset("subscriptionStartDate")}
+            className={`px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${
+              dateField === "subscriptionStartDate" && startDate === getTodayIST() && endDate === getTodayIST()
+                ? "bg-[#27500A] text-white border-[#27500A]"
+                : "bg-white text-gray-700 border-gray-300 hover:border-green-500 hover:text-green-800"
+            }`}
+          >
+            Subscription Starting Today
+          </button>
+          <button
+            type="button"
+            onClick={() => applyQuickPreset("subscriptionEndDate")}
+            className={`px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${
+              dateField === "subscriptionEndDate" && startDate === getTodayIST() && endDate === getTodayIST()
+                ? "bg-[#27500A] text-white border-[#27500A]"
+                : "bg-white text-gray-700 border-gray-300 hover:border-green-500 hover:text-green-800"
+            }`}
+          >
+            Subscription Ending Today
+          </button>
         </div>
       </div>
 
@@ -389,6 +578,9 @@ const ManageUsers = () => {
                   Status
                 </th>
                 <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Subscription Dates
+                </th>
+                <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Message Block
                 </th>
                 <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -400,8 +592,10 @@ const ManageUsers = () => {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {filteredUsers.length > 0 ? (
-                filteredUsers.map((user, index) => (
+              {displayedUsers.length > 0 ? (
+                displayedUsers.map((user, index) => {
+                  const sub = user.matchedSubscription || user.subscription?.[0] || null;
+                  return (
                   <tr
                     key={user.id}
                     className={`hover:bg-gray-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/30'
@@ -437,6 +631,35 @@ const ManageUsers = () => {
                       <span className={getStatusBadge(user.role)}>
                         {user.role.charAt(0).toUpperCase() + user.role.slice(1)}
                       </span>
+                    </td>
+
+                    {/* Subscription Dates */}
+                    <td className="px-6 py-4 whitespace-nowrap text-xs">
+                      {sub ? (
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-gray-800">{sub.plan?.name || "Plan"}</span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                                sub.plan?.isFreeTrial
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-emerald-100 text-emerald-800"
+                              }`}
+                            >
+                              {sub.plan?.isFreeTrial ? "Trial" : "Paid"}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-gray-600">
+                            Start: <strong className="text-gray-800">{formatShortIST(sub.startDate)}</strong> • End:{" "}
+                            <strong className="text-gray-800">{formatShortIST(sub.expiresAt)}</strong>
+                          </div>
+                          <div className="text-[10px] text-gray-400">
+                            Confirmed: {formatShortIST(sub.createdAt)}
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-gray-400 italic">No subscription</span>
+                      )}
                     </td>
 
                     {/* Message Block Switch */}
@@ -507,10 +730,11 @@ const ManageUsers = () => {
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               ) : (
                 <tr>
-                  <td colSpan="6" className="px-6 py-12 text-center">
+                  <td colSpan="7" className="px-6 py-12 text-center">
                     <div className="flex flex-col items-center">
                       <Users className="h-12 w-12 text-gray-300 mb-4" />
                       <h3 className="text-sm font-medium text-gray-900 mb-1">No users found</h3>
@@ -523,6 +747,73 @@ const ManageUsers = () => {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Pagination Footer */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 bg-gray-50/70 border-t border-gray-200 text-xs">
+          <div className="flex items-center gap-3 text-gray-600 font-medium">
+            <span>
+              Showing <strong>{showingFrom}</strong>–<strong>{showingTo}</strong> of{" "}
+              <strong>{totalCount}</strong> users
+            </span>
+            <div className="flex items-center gap-1.5">
+              <span>Per page:</span>
+              <select
+                value={limit}
+                onChange={(e) => {
+                  setLimit(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="px-2 py-1 bg-white border border-gray-300 rounded-md font-semibold cursor-pointer"
+              >
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              disabled={currentPage <= 1 || isLoading}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 font-semibold hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" /> Prev
+            </button>
+
+            {getPageNumbers(currentPage, totalPages).map((pg, idx) =>
+              pg === "..." ? (
+                <span key={`ellipsis-${idx}`} className="px-2 text-gray-400 font-bold">
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={pg}
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => setPage(pg)}
+                  className={`min-w-[32px] px-2.5 py-1.5 rounded-lg border font-bold transition cursor-pointer ${
+                    pg === currentPage
+                      ? "bg-[#27500A] text-white border-[#27500A] shadow-2xs"
+                      : "bg-white text-gray-700 border-gray-300 hover:bg-gray-100"
+                  }`}
+                >
+                  {pg}
+                </button>
+              )
+            )}
+
+            <button
+              type="button"
+              disabled={currentPage >= totalPages || isLoading}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 font-semibold hover:bg-gray-100 disabled:opacity-40 cursor-pointer"
+            >
+              Next <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 

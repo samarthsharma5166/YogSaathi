@@ -1,155 +1,88 @@
 import { prisma } from "../db/db.js";
 import { subMonths, startOfMonth, endOfMonth } from 'date-fns';
 import { Parser } from 'json2csv';
+import { buildAdminUsersCsv, queryAdminUsers } from "../services/adminUsers.service.js";
 
-// ----------Get All Users----------
+// ----------Get All Users (with subscription/date filters + pagination)----------
 export const getAllUsersAdmin = async (req, res) => {
   try {
-    const { usertype = "ALL", startDate, endDate } = req.query;
-    const now = new Date();
+    const {
+      usertype = "ALL",
+      dateField = "userCreatedAt",
+      startDate = "",
+      endDate = "",
+      search = "",
+      page = "1",
+      limit = "25",
+    } = req.query;
 
-    const whereClause = {};
-    if (startDate && endDate) {
-      whereClause.createdAt = {
-        gte: new Date(startDate),
-        lte: new Date(endDate),
-      };
-    }
-
-    // 1. Fetch all users with their subscriptions
-    const allUsers = await prisma.user.findMany({
-      where: whereClause,
-      include: {
-        subscription: {
-          orderBy: { createdAt: 'desc' },
-          include: { plan: true },
-        },
-      },
+    const paginate = String(limit).toLowerCase() !== "all";
+    const result = await queryAdminUsers({
+      db: prisma,
+      usertype,
+      dateField,
+      startDate,
+      endDate,
+      search,
+      page,
+      limit,
+      paginate,
     });
 
-    // 2. Fetch Dietician Leads
-    const dieticianLeads = await prisma.dieticianLead.findMany({
-      where: startDate && endDate ? {
-        createdAt: {
-          gte: new Date(startDate),
-          lte: new Date(endDate)
-        }
-      } : {}
+    return res.status(200).json({
+      success: true,
+      users: result.users,
+      counts: result.counts,
+      pagination: result.pagination,
     });
-
-    // 3. Fetch Paid Dietician Registrations
-    const paidDieticianRegistrations = await prisma.dieticianSessionRegistration.findMany({
-      where: { status: "PAID" },
-      select: { phone: true, email: true },
-    });
-    const dieticianPhones = new Set(paidDieticianRegistrations.map(r => r.phone).filter(Boolean));
-    const cleanDieticianPhones = new Set(paidDieticianRegistrations.map(r => r.phone?.replace(/^\+91/, "")).filter(Boolean));
-    const dieticianEmails = new Set(paidDieticianRegistrations.map(r => r.email?.toLowerCase()).filter(Boolean));
-
-    const isDieticianMatch = (user) => {
-      const userPhone = user.phoneNumber;
-      const cleanPhone = userPhone ? userPhone.replace(/^\+91/, "") : null;
-      const userEmail = user.email ? user.email.toLowerCase() : null;
-
-      return (
-        (userPhone && (dieticianPhones.has(userPhone) || dieticianPhones.has(`+91${userPhone}`))) ||
-        (cleanPhone && cleanDieticianPhones.has(cleanPhone)) ||
-        (userEmail && dieticianEmails.has(userEmail))
-      );
-    };
-
-    // 4. Categorize users and build counts
-    const categorized = {
-      "ALL": allUsers,
-      "ADMIN": [],
-      "Active-Free-Trial": [],
-      "Inactive-Free-Trial": [],
-      "Active-Subscribers": [],
-      "Inactive-Subscribers": [],
-      "Active-Trial-And-Subscribers": [],
-      "Blocked-Users": [],
-      "Dietician-Registrants": [],
-      "Free-Trial-And-Dietician-Registrants": [],
-      "Dietician-Leads": dieticianLeads.map(lead => ({
-        id: lead.id,
-        name: lead.name,
-        phoneNumber: lead.mobile,
-        email: null,
-        role: "USER",
-        subscription: []
-      })),
-    };
-
-    for (const user of allUsers) {
-      if (user.role === "ADMIN") {
-        categorized["ADMIN"].push(user);
-      }
-
-      // In Admin Dashboard Manage Users: include all current and upcoming paid subscribers (expiresAt >= now)
-      const activePaidSub = user.subscription?.find(s => 
-        !s.plan.isFreeTrial && 
-        (s.status === "active" || !s.status) && 
-        new Date(s.expiresAt) >= now
-      );
-      // In Admin Dashboard Manage Users: include all current and upcoming free trial users (expiresAt >= now)
-      const activeTrialSub = user.subscription?.find(s => 
-        s.plan.isFreeTrial && 
-        (s.status === "active" || !s.status) && 
-        new Date(s.expiresAt) >= now
-      );
-      const hasTrial = user.subscription?.some(s => s.plan.isFreeTrial);
-      const hasPaid = user.subscription?.some(s => !s.plan.isFreeTrial);
-
-      if (activeTrialSub && !activePaidSub) {
-        categorized["Active-Free-Trial"].push(user);
-      }
-      if (hasTrial && !activeTrialSub && !activePaidSub) {
-        categorized["Inactive-Free-Trial"].push(user);
-      }
-      if (activePaidSub) {
-        categorized["Active-Subscribers"].push(user);
-      }
-      if (hasPaid && !activePaidSub) {
-        categorized["Inactive-Subscribers"].push(user);
-      }
-      if (activeTrialSub || activePaidSub) {
-        categorized["Active-Trial-And-Subscribers"].push(user);
-      }
-      if (user.messagesBlock) {
-        categorized["Blocked-Users"].push(user);
-      }
-
-      if (isDieticianMatch(user)) {
-        categorized["Dietician-Registrants"].push(user);
-        if (hasTrial) {
-          categorized["Free-Trial-And-Dietician-Registrants"].push(user);
-        }
-      }
-    }
-
-    const counts = {
-      "ALL": categorized["ALL"].length,
-      "ADMIN": categorized["ADMIN"].length,
-      "Active-Free-Trial": categorized["Active-Free-Trial"].length,
-      "Inactive-Free-Trial": categorized["Inactive-Free-Trial"].length,
-      "Active-Subscribers": categorized["Active-Subscribers"].length,
-      "Inactive-Subscribers": categorized["Inactive-Subscribers"].length,
-      "Active-Trial-And-Subscribers": categorized["Active-Trial-And-Subscribers"].length,
-      "Blocked-Users": categorized["Blocked-Users"].length,
-      "Dietician-Registrants": categorized["Dietician-Registrants"].length,
-      "Free-Trial-And-Dietician-Registrants": categorized["Free-Trial-And-Dietician-Registrants"].length,
-      "Dietician-Leads": categorized["Dietician-Leads"].length,
-    };
-
-    // Normalize usertype for singular/plural
-    const normalizedType = usertype === "Inactive-Subscriber" ? "Inactive-Subscribers" : usertype;
-    const users = categorized[normalizedType] || categorized["ALL"];
-
-    return res.status(200).json({ success: true, users, counts });
   } catch (err) {
     console.error("Error in getAllUsersAdmin:", err);
     res.status(500).json({
       error: "Failed to fetch users.",
+      details: err.message,
+    });
+  }
+};
+
+// ----------Export Filtered Users CSV----------
+export const exportAllUsersAdmin = async (req, res) => {
+  try {
+    const {
+      usertype = "ALL",
+      dateField = "userCreatedAt",
+      startDate = "",
+      endDate = "",
+      search = "",
+    } = req.query;
+
+    const result = await queryAdminUsers({
+      db: prisma,
+      usertype,
+      dateField,
+      startDate,
+      endDate,
+      search,
+      paginate: false,
+    });
+
+    const csv = buildAdminUsersCsv(result.users);
+    const stamp = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="users_${String(usertype).replace(/[^a-zA-Z0-9_-]/g, "_")}_${stamp}.csv"`
+    );
+    return res.status(200).send(csv);
+  } catch (err) {
+    console.error("Error in exportAllUsersAdmin:", err);
+    return res.status(500).json({
+      error: "Failed to export users.",
       details: err.message,
     });
   }
