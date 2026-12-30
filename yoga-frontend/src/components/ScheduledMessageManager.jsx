@@ -300,6 +300,10 @@ const templateName = [
     {
         name: "yoga_wt_loss_info_hindi",
         inputs: []
+    },
+    {
+        name:"new_year_offer_free_active_subscribers",
+        inputs:[]
     }
 ];
 
