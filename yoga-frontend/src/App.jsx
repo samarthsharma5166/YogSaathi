@@ -1,5 +1,5 @@
 // src/App.jsx
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -41,16 +41,15 @@ import CertificatePage from "./pages/CertificatePage.jsx";
 import TrialInterestPage from "./pages/TrialInterestPage.jsx";
 
 
-// Admin Pages
-import AdminDashboard from "./Admin/AdminDashboard";
-import Manageuser from "./Admin/UserMange";
-import Refferal from "./Admin/Referral";
-import UserPage from './components/UserPage.jsx'
+// Admin & User Pages (lazy-loaded so public pages stay lightweight)
+const AdminDashboard = lazy(() => import("./Admin/AdminDashboard"));
+const Manageuser = lazy(() => import("./Admin/UserMange"));
+const Refferal = lazy(() => import("./Admin/Referral"));
+const UserPage = lazy(() => import('./components/UserPage.jsx'));
 
-// User Pages
-import ClassBooking from "./pages/ClassBooking.jsx";
-import DemoBooking from "./pages/DemoBooking";
-import UserDashboard from "./User/Userdashboard";
+const ClassBooking = lazy(() => import("./pages/ClassBooking.jsx"));
+const DemoBooking = lazy(() => import("./pages/DemoBooking"));
+const UserDashboard = lazy(() => import("./User/Userdashboard"));
 
 // Layouts
 import AdminLayout from "./Layout/AdminLayout.jsx";
@@ -60,27 +59,27 @@ import UserLayout from "./Layout/Userlayout";
 import Navbar from "./pages/Navbar";
 import Footer from "./components/Footer";
 import Logout from "./pages/Logout.jsx";
-import ManagePlans from "./Admin/ManagePlans.jsx";
+const ManagePlans = lazy(() => import("./Admin/ManagePlans.jsx"));
 import CheckoutPage from "./pages/CheckoutPage.jsx";
-import ScheduledMessageManager from "./components/ScheduledMessageManager.jsx";
-import YogaClassManager from "./pages/YogaClassManager.jsx";
+const ScheduledMessageManager = lazy(() => import("./components/ScheduledMessageManager.jsx"));
+const YogaClassManager = lazy(() => import("./pages/YogaClassManager.jsx"));
 import JoinClass from "./pages/JoinClass.jsx";
-import BlogAdminDashboard from "./pages/BlogAdminDashboard.jsx";
+const BlogAdminDashboard = lazy(() => import("./pages/BlogAdminDashboard.jsx"));
 import BlogPost from "./pages/BlogPost.jsx";
 import RetreatPage from "./pages/RetreatPage.jsx";
-import CampaignPage from "./pages/CampaignPage.jsx";
-import ManagePayments from "./Admin/ManagePayments.jsx";
-import ManageCommonLink from "./Admin/ManageCommonLink.jsx";
-import ManageOffers from "./Admin/ManageOffers.jsx";
+const CampaignPage = lazy(() => import("./pages/CampaignPage.jsx"));
+const ManagePayments = lazy(() => import("./Admin/ManagePayments.jsx"));
+const ManageCommonLink = lazy(() => import("./Admin/ManageCommonLink.jsx"));
+const ManageOffers = lazy(() => import("./Admin/ManageOffers.jsx"));
 import RetreatEvent from "./pages/RetreatEvent.jsx";
-import AdminOverseasInquiries from "./Admin/AdminOverseasInquiries.jsx";
-import ManageDieticianSession from "./Admin/ManageDieticianSession.jsx";
-import DieticianLeads from "./Admin/DieticianLeads.jsx";
-import ManageYogaSession from "./Admin/ManageYogaSession.jsx";
-import YogaSessionLeads from "./Admin/YogaSessionLeads.jsx";
-import ManageYogaCare from "./Admin/ManageYogaCare.jsx";
-import ManageAshtanga from "./Admin/ManageAshtanga.jsx";
-import BlockedUsers from "./Admin/BlockedUsers.jsx";
+const AdminOverseasInquiries = lazy(() => import("./Admin/AdminOverseasInquiries.jsx"));
+const ManageDieticianSession = lazy(() => import("./Admin/ManageDieticianSession.jsx"));
+const DieticianLeads = lazy(() => import("./Admin/DieticianLeads.jsx"));
+const ManageYogaSession = lazy(() => import("./Admin/ManageYogaSession.jsx"));
+const YogaSessionLeads = lazy(() => import("./Admin/YogaSessionLeads.jsx"));
+const ManageYogaCare = lazy(() => import("./Admin/ManageYogaCare.jsx"));
+const ManageAshtanga = lazy(() => import("./Admin/ManageAshtanga.jsx"));
+const BlockedUsers = lazy(() => import("./Admin/BlockedUsers.jsx"));
 import WhatsAppButton from "./components/WhatsAppButton.jsx";
 
 
@@ -94,6 +93,13 @@ function AppContent() {
     <>
       {!hideLayout && <Navbar />}
       <div style={{ marginTop: hideLayout ? "0px" : "70px" }}>
+        <Suspense
+          fallback={
+            <div className="min-h-[60vh] flex items-center justify-center text-sm font-semibold text-gray-500">
+              Loading...
+            </div>
+          }
+        >
         <Routes>
           {/* Public Routes */}
           <Route path="/" element={<HomePage />} />
@@ -179,6 +185,7 @@ function AppContent() {
             <Route path="logout" element={<Logout />} />
           </Route>
         </Routes>
+        </Suspense>
       </div>
 
       {!hideLayout && <Footer />}

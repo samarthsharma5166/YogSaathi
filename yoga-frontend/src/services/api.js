@@ -335,5 +335,17 @@ export const unblockUserMessages = (userId) =>
 export const toggleUserMessageBlock = (userId, messagesBlock) =>
   API.patch(`/admin/user/${userId}/message-block`, { messagesBlock });
 
+export const bulkToggleMessageBlock = (userIds, messagesBlock) =>
+  API.patch("/admin/users/bulk-message-block", { userIds, messagesBlock });
+
+export const updateUserAdmin = (userId, data) =>
+  API.patch(`/admin/user/${userId}`, data);
+
+export const assignUserPlan = (userId, data) =>
+  API.post(`/admin/user/${userId}/subscription`, data);
+
+export const extendUserSubscription = (subscriptionId, data) =>
+  API.patch(`/admin/subscription/${subscriptionId}/extend`, data);
+
 export default API;
 

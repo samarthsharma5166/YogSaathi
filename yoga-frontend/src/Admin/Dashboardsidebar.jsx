@@ -47,16 +47,28 @@ export default function DashboardSidebar({ menuItems, open, setOpen }) {
           },
         }}
       >
-        {menuItems.map((item) => (
-          <SidebarItem
-            key={item.name}
-            name={item.name}
-            icon={item.icon}
-            path={item.path}
-            active={location.pathname.includes(item.path)}
-            handleClick={isMobile ? () => setOpen(false) : null}
-          />
-        ))}
+        {menuItems.map((item, idx) => {
+          const prevSection = idx > 0 ? menuItems[idx - 1].section : null;
+          const showSectionHeader = item.section && item.section !== prevSection;
+          return (
+            <React.Fragment key={item.name}>
+              {showSectionHeader && (
+                <Box sx={{ px: 2.5, pt: idx === 0 ? 0.5 : 1.5, pb: 0.5 }}>
+                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
+                    {item.section}
+                  </span>
+                </Box>
+              )}
+              <SidebarItem
+                name={item.name}
+                icon={item.icon}
+                path={item.path}
+                active={location.pathname.includes(item.path)}
+                handleClick={isMobile ? () => setOpen(false) : null}
+              />
+            </React.Fragment>
+          );
+        })}
       </List>
     </Box>
   );

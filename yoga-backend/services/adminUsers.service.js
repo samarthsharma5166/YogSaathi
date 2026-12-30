@@ -249,16 +249,45 @@ export async function queryAdminUsers({
     }
   }
 
-  // 1. Fetch matching users with subscriptions + referrer
+  // 1. Fetch matching users with slim select (avoids loading OTPs / unnecessary fields)
   const allUsers = await db.user.findMany({
     where: userWhere,
-    include: {
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phoneNumber: true,
+      role: true,
+      referralCode: true,
+      referredById: true,
+      referralPoints: true,
+      messagesBlock: true,
+      messagesBlockedAt: true,
+      createdAt: true,
+      updatedAt: true,
       referredBy: {
         select: { id: true, name: true },
       },
       subscription: {
         orderBy: { createdAt: "desc" },
-        include: { plan: true },
+        select: {
+          id: true,
+          planId: true,
+          startDate: true,
+          expiresAt: true,
+          baseDuration: true,
+          extraDays: true,
+          status: true,
+          createdAt: true,
+          plan: {
+            select: {
+              id: true,
+              name: true,
+              duration: true,
+              isFreeTrial: true,
+            },
+          },
+        },
       },
     },
     orderBy: { createdAt: "desc" },

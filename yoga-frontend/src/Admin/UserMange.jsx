@@ -6,9 +6,10 @@ import {
   getUserDetails,
   deleteUser,
   toggleUserMessageBlock,
+  bulkToggleMessageBlock,
 } from "../services/api.js";
 import toast from "react-hot-toast";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import ConfirmationPopUp from "../components/ConfirmationPopUp.jsx";
 import UserAttendanceCalendar from "../components/UserAttendanceCalendar.jsx";
 import {
@@ -153,21 +154,31 @@ const userType = {
 };
 
 const ManageUsers = () => {
+  const [searchParams] = useSearchParams();
+  const initialFilter = searchParams.get("filter") || "ALL";
+  const initialExpiryWindow = searchParams.get("expiryWindow") || "ALL";
+  const initialInviteStatus = searchParams.get("inviteStatus") || "ALL";
+  const initialLifecycle = searchParams.get("lifecycle") || "ALL";
+
   const [users, setUsers] = useState([]);
   const [counts, setCounts] = useState({});
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [filter, setFilter] = useState("ALL");
+  const [filter, setFilter] = useState(initialFilter);
   const [dateField, setDateField] = useState("userCreatedAt");
-  const [expiryWindow, setExpiryWindow] = useState("ALL");
-  const [lifecycle, setLifecycle] = useState("ALL");
+  const [expiryWindow, setExpiryWindow] = useState(initialExpiryWindow);
+  const [lifecycle, setLifecycle] = useState(initialLifecycle);
   const [planFilter, setPlanFilter] = useState("ALL");
   const [attendanceRange, setAttendanceRange] = useState("ALL");
-  const [inviteStatus, setInviteStatus] = useState("ALL");
+  const [inviteStatus, setInviteStatus] = useState(initialInviteStatus);
   const [referralFilter, setReferralFilter] = useState("ALL");
   const [excludeBlocked, setExcludeBlocked] = useState(false);
   const [sortBy, setSortBy] = useState("default");
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(
+    initialExpiryWindow !== "ALL" || initialInviteStatus !== "ALL" || initialLifecycle !== "ALL"
+  );
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkUpdating, setBulkUpdating] = useState(false);
   const [deleteModal, setDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -427,6 +438,40 @@ const ManageUsers = () => {
     { key: "Dietician-Leads", label: "Dietician Leads", icon: PhoneCall, color: "text-purple-700", activeBg: "border-purple-600 bg-purple-50/70" },
   ];
 
+  const handleBulkMessageBlock = async (messagesBlock) => {
+    if (selectedIds.length === 0 || bulkUpdating) return;
+    setBulkUpdating(true);
+    try {
+      const res = await bulkToggleMessageBlock(selectedIds, messagesBlock);
+      toast.success(res.data?.message || "Bulk message preference updated.");
+      setSelectedIds([]);
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Bulk update failed.");
+    } finally {
+      setBulkUpdating(false);
+    }
+  };
+
+  const toggleSelectRow = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const allOnPageSelected =
+    displayedUsers.length > 0 && displayedUsers.every((u) => selectedIds.includes(u.id));
+
+  const toggleSelectAllOnPage = () => {
+    if (allOnPageSelected) {
+      const pageIdSet = new Set(displayedUsers.map((u) => u.id));
+      setSelectedIds((prev) => prev.filter((id) => !pageIdSet.has(id)));
+    } else {
+      const merged = new Set([...selectedIds, ...displayedUsers.map((u) => u.id)]);
+      setSelectedIds(Array.from(merged));
+    }
+  };
+
   return (
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 mb-6">
       {deleteModal && (
@@ -498,7 +543,41 @@ const ManageUsers = () => {
           const isSelected = filter === item.key;
           const count = counts[item.key] ?? (item.key === "ALL" ? totalCount : 0);
 
-          return (
+          const handleBulkMessageBlock = async (messagesBlock) => {
+    if (selectedIds.length === 0 || bulkUpdating) return;
+    setBulkUpdating(true);
+    try {
+      const res = await bulkToggleMessageBlock(selectedIds, messagesBlock);
+      toast.success(res.data?.message || "Bulk message preference updated.");
+      setSelectedIds([]);
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Bulk update failed.");
+    } finally {
+      setBulkUpdating(false);
+    }
+  };
+
+  const toggleSelectRow = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const allOnPageSelected =
+    displayedUsers.length > 0 && displayedUsers.every((u) => selectedIds.includes(u.id));
+
+  const toggleSelectAllOnPage = () => {
+    if (allOnPageSelected) {
+      const pageIdSet = new Set(displayedUsers.map((u) => u.id));
+      setSelectedIds((prev) => prev.filter((id) => !pageIdSet.has(id)));
+    } else {
+      const merged = new Set([...selectedIds, ...displayedUsers.map((u) => u.id)]);
+      setSelectedIds(Array.from(merged));
+    }
+  };
+
+  return (
             <button
               key={item.key}
               onClick={() => handleFilterChange(item.key)}
@@ -848,11 +927,56 @@ const ManageUsers = () => {
         </table>
       </div> */}
 
+      {/* Bulk Action Bar */}
+      {selectedIds.length > 0 && filter !== "Dietician-Leads" && (
+        <div className="mb-4 bg-emerald-950 text-white rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-md">
+          <span className="text-xs sm:text-sm font-bold">
+            {selectedIds.length} user(s) selected
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={bulkUpdating}
+              onClick={() => handleBulkMessageBlock(true)}
+              className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              Block WhatsApp
+            </button>
+            <button
+              type="button"
+              disabled={bulkUpdating}
+              onClick={() => handleBulkMessageBlock(false)}
+              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              Unblock WhatsApp
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
+                {filter !== "Dietician-Leads" && (
+                  <th className="px-4 py-4 text-left w-10">
+                    <input
+                      type="checkbox"
+                      checked={allOnPageSelected}
+                      onChange={toggleSelectAllOnPage}
+                      className="rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-pointer"
+                      title="Select all on this page"
+                    />
+                  </th>
+                )}
                 <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   User
                 </th>
@@ -883,12 +1007,56 @@ const ManageUsers = () => {
               {displayedUsers.length > 0 ? (
                 displayedUsers.map((user, index) => {
                   const sub = user.matchedSubscription || user.subscription?.[0] || null;
-                  return (
+                  const handleBulkMessageBlock = async (messagesBlock) => {
+    if (selectedIds.length === 0 || bulkUpdating) return;
+    setBulkUpdating(true);
+    try {
+      const res = await bulkToggleMessageBlock(selectedIds, messagesBlock);
+      toast.success(res.data?.message || "Bulk message preference updated.");
+      setSelectedIds([]);
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Bulk update failed.");
+    } finally {
+      setBulkUpdating(false);
+    }
+  };
+
+  const toggleSelectRow = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const allOnPageSelected =
+    displayedUsers.length > 0 && displayedUsers.every((u) => selectedIds.includes(u.id));
+
+  const toggleSelectAllOnPage = () => {
+    if (allOnPageSelected) {
+      const pageIdSet = new Set(displayedUsers.map((u) => u.id));
+      setSelectedIds((prev) => prev.filter((id) => !pageIdSet.has(id)));
+    } else {
+      const merged = new Set([...selectedIds, ...displayedUsers.map((u) => u.id)]);
+      setSelectedIds(Array.from(merged));
+    }
+  };
+
+  return (
                   <tr
                     key={user.id}
                     className={`hover:bg-gray-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/30'
                       }`}
                   >
+                    {filter !== "Dietician-Leads" && (
+                      <td className="px-4 py-4 whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(user.id)}
+                          onChange={() => toggleSelectRow(user.id)}
+                          className="rounded border-gray-300 text-green-600 focus:ring-green-500 cursor-pointer"
+                        />
+                      </td>
+                    )}
                     {/* User Info */}
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
@@ -1067,7 +1235,7 @@ const ManageUsers = () => {
                 })
               ) : (
                 <tr>
-                  <td colSpan="8" className="px-6 py-12 text-center">
+                  <td colSpan="9" className="px-6 py-12 text-center">
                     <div className="flex flex-col items-center">
                       <Users className="h-12 w-12 text-gray-300 mb-4" />
                       <h3 className="text-sm font-medium text-gray-900 mb-1">No users found</h3>

@@ -125,8 +125,10 @@ export const getPaidSubscribers = async (req, res) => {
     const users = await prisma.user.findMany({
       where: {
         subscription: {
-          plan: {
-            isFreeTrial: false,
+          some: {
+            plan: {
+              isFreeTrial: false,
+            },
           },
         },
       },
@@ -153,7 +155,7 @@ export const getPaidSubscribers = async (req, res) => {
   }
 };
 
-// ----------Get Analytics----------
+// ----------Get Analytics (Batched Queries + Live KPI Summary + Campaign Funnel)----------
 export const getAnalytics = async (req, res) => {
   try {
     const numberOfMonths = 6; // Last 6 months
@@ -166,52 +168,189 @@ export const getAnalytics = async (req, res) => {
         start: startOfMonth(date),
         end: endOfMonth(date),
       };
-    }).reverse(); // To make it chronological
+    }).reverse();
 
-    const userGrowth = [];
-    const subscriptionGrowth = [];
+    const windowStart = months[0].start;
+    const windowEnd = months[months.length - 1].end;
 
-    for (const month of months) {
-      const usersCount = await prisma.user.count({
+    const todayISTStr = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+    const monthISTStart = new Date(`${todayISTStr.slice(0, 7)}-01T00:00:00+05:30`);
+    const todayISTStart = new Date(`${todayISTStr}T00:00:00+05:30`);
+    const todayISTEnd = new Date(`${todayISTStr}T23:59:59.999+05:30`);
+    const in7DaysIST = new Date(
+      `${new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kolkata",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000))}T23:59:59.999+05:30`
+    );
+
+    const [
+      windowUsers,
+      windowSubscriptions,
+      totalUsers,
+      blockedUsers,
+      activeSubscriptions,
+      todayAttendanceRows,
+      monthPayments,
+      inviteGroups,
+    ] = await Promise.all([
+      prisma.user.findMany({
+        where: { createdAt: { gte: windowStart, lte: windowEnd } },
+        select: { createdAt: true },
+      }),
+      prisma.subscription.findMany({
+        where: { createdAt: { gte: windowStart, lte: windowEnd } },
+        select: {
+          createdAt: true,
+          plan: { select: { isFreeTrial: true } },
+        },
+      }),
+      prisma.user.count(),
+      prisma.user.count({ where: { messagesBlock: true } }),
+      prisma.subscription.findMany({
+        where: { status: "active", expiresAt: { gte: now } },
+        select: {
+          userId: true,
+          expiresAt: true,
+          plan: { select: { isFreeTrial: true } },
+        },
+      }),
+      prisma.attendance.findMany({
         where: {
-          createdAt: {
-            gte: month.start,
-            lte: month.end,
-          },
+          attended: true,
+          OR: [
+            { attendedAt: { gte: todayISTStart, lte: todayISTEnd } },
+            { yogaClass: { date: { gte: todayISTStart, lte: todayISTEnd } } },
+          ],
         },
-      });
-
-      const subscriptions = await prisma.subscription.findMany({
+        select: { userId: true },
+      }),
+      prisma.payment.findMany({
         where: {
-          createdAt: {
-            gte: month.start,
-            lte: month.end,
-          },
+          status: "COMPLETED",
+          createdAt: { gte: monthISTStart, lte: todayISTEnd },
         },
-        include: {
-          plan: true,
-        },
-      });
+        select: { amount: true, currency: true, createdAt: true },
+      }),
+      prisma.trialRestartInvite.groupBy({
+        by: ["templateName", "status"],
+        _count: { _all: true },
+      }),
+    ]);
 
-      const freeTrialCount = subscriptions.filter(sub => sub.plan.isFreeTrial).length;
-      const paidCount = subscriptions.filter(sub => !sub.plan.isFreeTrial).length;
+    const userGrowth = months.map((m) => {
+      const startMs = m.start.getTime();
+      const endMs = m.end.getTime();
+      const usersRegistered = windowUsers.filter((u) => {
+        const t = new Date(u.createdAt).getTime();
+        return t >= startMs && t <= endMs;
+      }).length;
+      return { month: m.label, usersRegistered };
+    });
 
-      userGrowth.push({
-        month: month.label,
-        usersRegistered: usersCount,
-      });
+    const subscriptionGrowth = months.map((m) => {
+      const startMs = m.start.getTime();
+      const endMs = m.end.getTime();
+      let freeTrial = 0;
+      let paid = 0;
+      for (const sub of windowSubscriptions) {
+        const t = new Date(sub.createdAt).getTime();
+        if (t >= startMs && t <= endMs) {
+          if (sub.plan?.isFreeTrial) freeTrial += 1;
+          else paid += 1;
+        }
+      }
+      return {
+        month: m.label,
+        totalSubscriptions: freeTrial + paid,
+        freeTrial,
+        paid,
+      };
+    });
 
-      subscriptionGrowth.push({
-        month: month.label,
-        totalSubscriptions: subscriptions.length,
-        freeTrial: freeTrialCount,
-        paid: paidCount,
-      });
+    const activePaidUserIds = new Set();
+    const activeTrialUserIds = new Set();
+    const expiringSoonUserIds = new Set();
+    for (const s of activeSubscriptions) {
+      if (s.plan?.isFreeTrial) {
+        activeTrialUserIds.add(s.userId);
+      } else {
+        activePaidUserIds.add(s.userId);
+      }
+      if (new Date(s.expiresAt) <= in7DaysIST) {
+        expiringSoonUserIds.add(s.userId);
+      }
     }
+    // Active Free Trial count excludes users who already have an active paid subscription
+    for (const paidUid of activePaidUserIds) {
+      activeTrialUserIds.delete(paidUid);
+    }
+
+    const todayAttendanceCount = new Set(todayAttendanceRows.map((a) => a.userId)).size;
+
+    let monthInr = 0;
+    let monthUsd = 0;
+    let todayInr = 0;
+    let todayUsd = 0;
+    for (const p of monthPayments) {
+      const amt = Number(p.amount) || 0;
+      const isUsd = String(p.currency || "").toUpperCase() === "USD";
+      const isToday = new Date(p.createdAt) >= todayISTStart;
+      if (isUsd) {
+        monthUsd += amt;
+        if (isToday) todayUsd += amt;
+      } else {
+        monthInr += amt;
+        if (isToday) todayInr += amt;
+      }
+    }
+
+    const funnelMap = new Map();
+    for (const row of inviteGroups) {
+      const tpl = row.templateName || "unknown";
+      if (!funnelMap.has(tpl)) {
+        funnelMap.set(tpl, {
+          templateName: tpl,
+          total: 0,
+          SENT: 0,
+          ACCEPTED: 0,
+          SHARED: 0,
+          DECLINED: 0,
+        });
+      }
+      const bucket = funnelMap.get(tpl);
+      const c = row._count?._all || 0;
+      bucket.total += c;
+      if (row.status in bucket) {
+        bucket[row.status] += c;
+      }
+    }
+    const campaignFunnel = Array.from(funnelMap.values()).map((b) => ({
+      ...b,
+      confirmedCount: b.ACCEPTED + b.SHARED,
+      confirmationRate: b.total > 0 ? Math.round(((b.ACCEPTED + b.SHARED) / b.total) * 1000) / 10 : 0,
+    }));
 
     return res.json({
       userGrowth,
       subscriptionGrowth,
+      summary: {
+        totalUsers,
+        activePaidSubscribers: activePaidUserIds.size,
+        activeFreeTrials: activeTrialUserIds.size,
+        expiringIn7Days: expiringSoonUserIds.size,
+        blockedUsers,
+        todayAttendanceCount,
+        revenue: { monthInr, monthUsd, todayInr, todayUsd },
+      },
+      campaignFunnel,
     });
   } catch (error) {
     console.error('Analytics fetch error:', error);
@@ -908,5 +1047,204 @@ export const toggleUserMessageBlock = async (req, res) => {
   } catch (error) {
     console.error("Error toggling user message block:", error);
     return res.status(500).json({ error: "Failed to update message block status" });
+  }
+};
+
+/**
+ * PATCH /api/admin/users/bulk-message-block
+ * Bulk sets messagesBlock for multiple selected users.
+ */
+export const bulkToggleMessageBlock = async (req, res) => {
+  try {
+    const { userIds, messagesBlock } = req.body || {};
+    if (!Array.isArray(userIds) || userIds.length === 0 || typeof messagesBlock !== "boolean") {
+      return res.status(400).json({ error: "userIds array and boolean messagesBlock are required" });
+    }
+
+    const result = await prisma.user.updateMany({
+      where: { id: { in: userIds } },
+      data: {
+        messagesBlock,
+        messagesBlockedAt: messagesBlock ? new Date() : null,
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      updatedCount: result.count,
+      message: messagesBlock
+        ? `Blocked WhatsApp messages for ${result.count} user(s).`
+        : `Unblocked WhatsApp messages for ${result.count} user(s).`,
+    });
+  } catch (error) {
+    console.error("Error in bulkToggleMessageBlock:", error);
+    return res.status(500).json({ error: "Failed to bulk update message block status" });
+  }
+};
+
+/**
+ * PATCH /api/admin/user/:userId
+ * Updates basic profile fields (name, email, phoneNumber, role) for a user.
+ */
+export const updateUserAdmin = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { name, email, phoneNumber, role } = req.body || {};
+
+    if (!userId) {
+      return res.status(400).json({ error: "User ID is required" });
+    }
+
+    const updateData = {};
+    if (typeof name === "string" && name.trim()) updateData.name = name.trim();
+    if (typeof email === "string") updateData.email = email.trim() || null;
+    if (typeof phoneNumber === "string" && phoneNumber.trim()) updateData.phoneNumber = phoneNumber.trim();
+    if (role === "USER" || role === "ADMIN") updateData.role = role;
+
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({ error: "No valid fields provided to update" });
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id: userId },
+      data: updateData,
+      include: {
+        referredBy: true,
+        subscription: {
+          orderBy: { createdAt: "desc" },
+          include: { plan: true },
+        },
+        referrals: true,
+      },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "User details updated successfully.",
+      user: updatedUser,
+    });
+  } catch (error) {
+    console.error("Error updating user:", error);
+    if (error.code === "P2002") {
+      return res.status(409).json({ error: "Phone number already belongs to another user" });
+    }
+    if (error.code === "P2025") {
+      return res.status(404).json({ error: "User not found" });
+    }
+    return res.status(500).json({ error: "Failed to update user details" });
+  }
+};
+
+/**
+ * PATCH /api/admin/subscription/:subscriptionId/extend
+ * Extends a subscription's expiresAt by `extraDays` or updates its `status`.
+ */
+export const extendUserSubscription = async (req, res) => {
+  try {
+    const { subscriptionId } = req.params;
+    const { extraDays = 0, status } = req.body || {};
+    const daysToAdd = Number.parseInt(extraDays, 10) || 0;
+
+    const existing = await prisma.subscription.findUnique({
+      where: { id: subscriptionId },
+      include: { plan: true },
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: "Subscription not found" });
+    }
+
+    const updateData = {};
+    if (daysToAdd !== 0) {
+      const baseExpiry = new Date(existing.expiresAt);
+      const nextExpiry = new Date(baseExpiry.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
+      updateData.expiresAt = nextExpiry;
+      updateData.extraDays = (existing.extraDays || 0) + daysToAdd;
+    }
+    if (status === "active" || status === "inactive") {
+      updateData.status = status;
+    }
+
+    const updated = await prisma.subscription.update({
+      where: { id: subscriptionId },
+      data: updateData,
+      include: { plan: true },
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: daysToAdd ? `Subscription extended by ${daysToAdd} day(s).` : "Subscription updated.",
+      subscription: updated,
+    });
+  } catch (error) {
+    console.error("Error extending subscription:", error);
+    return res.status(500).json({ error: "Failed to update subscription" });
+  }
+};
+
+/**
+ * POST /api/admin/user/:userId/subscription
+ * Manually assigns a plan to a user (e.g., offline payment or complimentary access).
+ */
+export const assignUserPlan = async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { planId, startDate: rawStartDate } = req.body || {};
+
+    if (!userId || !planId) {
+      return res.status(400).json({ error: "userId and planId are required" });
+    }
+
+    const [user, plan] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { id: true } }),
+      prisma.plan.findUnique({ where: { id: planId } }),
+    ]);
+
+    if (!user) return res.status(404).json({ error: "User not found" });
+    if (!plan) return res.status(404).json({ error: "Plan not found" });
+
+    const istToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const startDay = rawStartDate ? String(rawStartDate).slice(0, 10) : istToday;
+    const startDate = new Date(`${startDay}T01:00:00+05:30`);
+    if (Number.isNaN(startDate.getTime())) {
+      return res.status(400).json({ error: "Invalid start date" });
+    }
+
+    const durationDays =
+      plan.durationType === "MONTH" ? (plan.duration || 1) * 30 : plan.duration || 14;
+    const expiryBase = new Date(startDate.getTime() + Math.max(1, durationDays - 1) * 24 * 60 * 60 * 1000);
+    const expiryDay = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Kolkata",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(expiryBase);
+    const expiresAt = new Date(`${expiryDay}T21:00:00+05:30`);
+
+    const subscription = await prisma.subscription.create({
+      data: {
+        userId: user.id,
+        planId: plan.id,
+        startDate,
+        baseDuration: durationDays,
+        expiresAt,
+        status: "active",
+      },
+      include: { plan: true },
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `${plan.name} assigned starting ${startDay}.`,
+      subscription,
+    });
+  } catch (error) {
+    console.error("Error assigning user plan:", error);
+    return res.status(500).json({ error: "Failed to assign plan" });
   }
 };

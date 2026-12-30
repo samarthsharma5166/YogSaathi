@@ -1,17 +1,42 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import API, { getUserDetails, deleteUser, toggleUserMessageBlock } from '../services/api';
+import API, {
+  assignUserPlan,
+  deleteUser,
+  extendUserSubscription,
+  fetchAdminPlans,
+  getUserDetails,
+  getUserPayments,
+  toggleUserMessageBlock,
+  updateUserAdmin,
+} from '../services/api';
 import toast from 'react-hot-toast';
 import { ArrowBack } from '@mui/icons-material';
 import ConfirmationPopUp from './ConfirmationPopUp.jsx';
 import UserAttendanceCalendar from './UserAttendanceCalendar.jsx';
 
+const getTodayIST = () =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
 const UserPage = () => {
-  // Mock user data based on the provided structure
   const { id } = useParams();
   const [user, setUser] = useState(null);
+  const [payments, setPayments] = useState([]);
+  const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(false);
   const [deleteModal, setDeleteModal] = useState(false);
+  const [editModal, setEditModal] = useState(false);
+  const [assignModal, setAssignModal] = useState(false);
+  const [editForm, setEditForm] = useState({ name: '', email: '', phoneNumber: '', role: 'USER' });
+  const [assignForm, setAssignForm] = useState({ planId: '', startDate: getTodayIST() });
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [assigningPlan, setAssigningPlan] = useState(false);
+  const [extendingId, setExtendingId] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [togglingBlock, setTogglingBlock] = useState(false);
   const navigate = useNavigate();
@@ -19,8 +44,12 @@ const UserPage = () => {
   async function fetchUser() {
     try {
       setLoading(true);
-      const res = await getUserDetails(id);
+      const [res, payRes] = await Promise.all([
+        getUserDetails(id),
+        getUserPayments(id).catch(() => ({ data: { payments: [] } })),
+      ]);
       setUser(res.data.user);
+      setPayments(payRes.data?.payments || payRes.data?.data || []);
     } catch (error) {
       console.log(error);
       toast.error(error?.response?.data?.message || error?.response?.data?.error || "Failed to fetch user.");
@@ -34,8 +63,89 @@ const UserPage = () => {
   }, [id]);
 
   const handleEdit = () => {
-    alert("Edit functionality to be implemented");
-    // Navigate to edit page or open edit modal
+    if (!user) return;
+    setEditForm({
+      name: user.name || '',
+      email: user.email || '',
+      phoneNumber: user.phoneNumber || '',
+      role: user.role || 'USER',
+    });
+    setEditModal(true);
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!user?.id || savingEdit) return;
+    setSavingEdit(true);
+    try {
+      const res = await updateUserAdmin(user.id, editForm);
+      if (res.data?.user) {
+        setUser((prev) => ({ ...prev, ...res.data.user }));
+      }
+      toast.success(res.data?.message || 'User updated.');
+      setEditModal(false);
+    } catch (err) {
+      toast.error(err?.response?.data?.error || 'Failed to update user.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleOpenAssignModal = async () => {
+    setAssignModal(true);
+    if (plans.length === 0) {
+      try {
+        const res = await fetchAdminPlans();
+        const loaded = res.data?.plans || res.data || [];
+        setPlans(loaded);
+        if (loaded[0]?.id) {
+          setAssignForm((prev) => ({ ...prev, planId: prev.planId || loaded[0].id }));
+        }
+      } catch (err) {
+        toast.error('Failed to load plans.');
+      }
+    }
+  };
+
+  const handleAssignPlanSubmit = async (e) => {
+    e.preventDefault();
+    if (!user?.id || !assignForm.planId || assigningPlan) return;
+    setAssigningPlan(true);
+    try {
+      const res = await assignUserPlan(user.id, assignForm);
+      if (res.data?.subscription) {
+        setUser((prev) => ({
+          ...prev,
+          subscription: [res.data.subscription, ...(prev.subscription || [])],
+        }));
+      }
+      toast.success(res.data?.message || 'Plan assigned.');
+      setAssignModal(false);
+    } catch (err) {
+      toast.error(err?.response?.data?.error || 'Failed to assign plan.');
+    } finally {
+      setAssigningPlan(false);
+    }
+  };
+
+  const handleExtendDays = async (subscriptionId, days) => {
+    if (!subscriptionId || extendingId) return;
+    setExtendingId(subscriptionId);
+    try {
+      const res = await extendUserSubscription(subscriptionId, { extraDays: days });
+      const updated = res.data?.subscription;
+      if (updated) {
+        setUser((prev) => ({
+          ...prev,
+          subscription: (prev.subscription || []).map((s) => (s.id === subscriptionId ? updated : s)),
+        }));
+      }
+      toast.success(res.data?.message || `Extended by ${days} days.`);
+    } catch (err) {
+      toast.error(err?.response?.data?.error || 'Failed to extend subscription.');
+    } finally {
+      setExtendingId(null);
+    }
   };
 
   const handleDelete = () => {
@@ -208,8 +318,14 @@ const UserPage = () => {
                     </span>
                   </div>
                   <button
+                    onClick={handleOpenAssignModal}
+                    className="bg-emerald-900/70 hover:bg-emerald-900 text-white px-4 py-2 rounded-lg transition duration-200 flex items-center space-x-1.5 cursor-pointer text-sm font-semibold"
+                  >
+                    <span>+ Assign Plan</span>
+                  </button>
+                  <button
                     onClick={handleEdit}
-                    className="bg-blue-500 bg-opacity-20 hover:bg-opacity-30 text-white px-4 py-2 rounded-lg transition duration-200 flex items-center space-x-2"
+                    className="bg-blue-500 bg-opacity-20 hover:bg-opacity-30 text-white px-4 py-2 rounded-lg transition duration-200 flex items-center space-x-2 cursor-pointer"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
@@ -356,13 +472,29 @@ const UserPage = () => {
           {/* Subscription Information */}
           {user.subscription &&
            user.subscription.map((subscription) => (
-            <div className="mt-6 bg-white rounded-lg shadow-lg p-6">
-              <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center">
-                <svg className="w-5 h-5 mr-2 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
-                </svg>
-                Subscription Details
-              </h2>
+            <div key={subscription.id} className="mt-6 bg-white rounded-lg shadow-lg p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h2 className="text-xl font-semibold text-gray-900 flex items-center">
+                  <svg className="w-5 h-5 mr-2 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
+                  </svg>
+                  Subscription Details {subscription.plan?.name ? `— ${subscription.plan.name}` : ""}
+                </h2>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-gray-500 font-semibold">Extend validity:</span>
+                  {[7, 15, 30].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      disabled={extendingId === subscription.id}
+                      onClick={() => handleExtendDays(subscription.id, d)}
+                      className="px-2.5 py-1 rounded-md border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      +{d}d
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-500 mb-1">Subscription ID</label>
@@ -404,6 +536,157 @@ const UserPage = () => {
               </div>
             </div>
           ))}
+
+          {/* Payment History */}
+          <div className="mt-6 bg-white rounded-lg shadow-lg p-6">
+            <h2 className="text-xl font-semibold text-gray-900 mb-4">Payment History ({payments.length})</h2>
+            {payments.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-sm border border-gray-200 rounded-lg overflow-hidden">
+                  <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+                    <tr>
+                      <th className="px-4 py-2.5 text-left">Payment ID</th>
+                      <th className="px-4 py-2.5 text-left">Amount</th>
+                      <th className="px-4 py-2.5 text-left">Status</th>
+                      <th className="px-4 py-2.5 text-left">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-200">
+                    {payments.map((p) => (
+                      <tr key={p.id}>
+                        <td className="px-4 py-2.5 font-mono text-xs">{p.razorpay_payment_id || p.razorpay_order_id || p.id}</td>
+                        <td className="px-4 py-2.5 font-bold">{p.currency === "USD" ? `$${p.amount}` : `₹${p.amount}`}</td>
+                        <td className="px-4 py-2.5">
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${p.status === "COMPLETED" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                            {p.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 text-xs text-gray-600">{formatDate(p.createdAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="text-sm text-gray-500">No payment transactions found for this user.</p>
+            )}
+          </div>
+
+          {/* Edit User Modal */}
+          {editModal && (
+            <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+              <form onSubmit={handleSaveEdit} className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+                <h3 className="text-lg font-bold text-gray-900">Edit User Details</h3>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 mb-1">Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={editForm.name}
+                    onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={editForm.email}
+                    onChange={(e) => setEditForm((p) => ({ ...p, email: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 mb-1">WhatsApp Phone</label>
+                  <input
+                    type="text"
+                    required
+                    value={editForm.phoneNumber}
+                    onChange={(e) => setEditForm((p) => ({ ...p, phoneNumber: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 mb-1">Role</label>
+                  <select
+                    value={editForm.role}
+                    onChange={(e) => setEditForm((p) => ({ ...p, role: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  >
+                    <option value="USER">USER</option>
+                    <option value="ADMIN">ADMIN</option>
+                  </select>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditModal(false)}
+                    className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingEdit}
+                    className="px-4 py-2 rounded-lg bg-green-700 text-white text-sm font-bold hover:bg-green-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    {savingEdit ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {/* Assign Plan Modal */}
+          {assignModal && (
+            <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+              <form onSubmit={handleAssignPlanSubmit} className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+                <h3 className="text-lg font-bold text-gray-900">Assign Subscription Plan</h3>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 mb-1">Select Plan</label>
+                  <select
+                    required
+                    value={assignForm.planId}
+                    onChange={(e) => setAssignForm((p) => ({ ...p, planId: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  >
+                    <option value="">-- Choose Plan --</option>
+                    {plans.map((pl) => (
+                      <option key={pl.id} value={pl.id}>
+                        {pl.name} ({pl.duration} {pl.durationType})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-600 mb-1">Start Date (IST)</label>
+                  <input
+                    type="date"
+                    required
+                    value={assignForm.startDate}
+                    onChange={(e) => setAssignForm((p) => ({ ...p, startDate: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setAssignModal(false)}
+                    className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-700 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={assigningPlan}
+                    className="px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm font-bold hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
+                  >
+                    {assigningPlan ? 'Assigning...' : 'Assign Plan'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
 
           {/* Security Information */}
           {/* <div className="mt-6 bg-white rounded-lg shadow-lg p-6">
