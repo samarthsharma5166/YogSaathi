@@ -587,16 +587,12 @@ export const hourlyJob = new CronJob('*/10 * * * *', async () => {
             await dispatchSimpleTemplateBroadcast(message, yoga_wt_loss_info_hindi, "yoga_wt_loss_info_hindi");
         }
 
-        if (message.templateName === "new_year_offer_free_active_subscribers"){
-            const users = await getUsers(message);
-            for (const user of users) {
-                try {
-                    await new_year_offer_free_active_subscribers(user.phoneNumber, user.name || "Yogi");
-                    await new Promise(resolve => setTimeout(resolve, 100));
-                } catch (error) {
-                    console.error(`Error sending new_year_offer_free_active_subscribers to ${user.phoneNumber}:`, error.message);
-                }
-            }
+        if (message.templateName === "new_year_offer_free_active_subscribers") {
+            await dispatchSimpleTemplateBroadcast(
+                message,
+                new_year_offer_free_active_subscribers,
+                "new_year_offer_free_active_subscribers"
+            );
         }
 
     });
