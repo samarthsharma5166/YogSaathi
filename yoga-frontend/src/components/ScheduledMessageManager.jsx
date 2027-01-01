@@ -304,7 +304,11 @@ const templateName = [
     {
         name:"new_year_offer_free_active_subscribers",
         inputs:[]
-    }
+    },
+    {
+        name:"yoga_info_1_hindi",
+        inputs:[]
+    },
 ];
 
 const TARGET_AUDIENCE_OPTIONS = [
